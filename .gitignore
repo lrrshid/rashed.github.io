@@ -44,6 +44,8 @@ data/reports-test/
 
 # Offline deployment (internet-to-local.md): bundles, and what exists only on a VM (settings, data, keys, backups)
 dist/
+# The offline VM kit built without Docker by scripts\update_kit.ps1 (a copy, with the images and the Linux wheels)
+cpc-kit/
 deployment/app.env
 deployment/.env
 deployment/data/

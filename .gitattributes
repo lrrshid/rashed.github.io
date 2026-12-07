@@ -1,0 +1,6 @@
+# Linux scripts and files read inside the containers keep Unix line endings, also when checked out on Windows.
+*.sh text eol=lf
+deployment/** text eol=lf
+predeployment/Dockerfile text eol=lf
+# The offline VM kit's own files (copied into cpc-kit\ by scripts\update_kit.ps1) are read on the Linux VM.
+predeployment/kit/** text eol=lf

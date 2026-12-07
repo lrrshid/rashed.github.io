@@ -27,6 +27,16 @@ database (a file in `/opt/cpc/data`) or in the company's **Oracle**; uploaded sc
                  (one file, ~150 MB)
 ```
 
+**Without Docker on the PC: the kit folder (27 Nov 2026).** `scripts\update_kit.ps1` builds `cpc-kit\` instead (the
+same design as Asset Availability's `asset-kit`, which runs on the VM): the code, the Linux wheels (proved with
+`pip install --dry-run --no-index`), the `python:3.12.10-slim-bookworm` and `nginx:1.27.3-alpine` images downloaded
+without Docker by `scripts\fetch_image.py`, and the kit's own files from `predeployment/kit/` (`install.sh`, `app.sh`,
+`README.txt`, `kit.conf.example`, `app.env.example`, `ldap.env.example`, `nginx/cpc.conf`, the offline `Dockerfile`).
+On the VM `bash install.sh` builds the image `cpc:local` from the wheels and runs the container `cpc` (port 8082;
+`MODE=http|https|nginx-host` in `kit.conf`; data in the volume `cpc-data`). Without `app.env` it is the demo; with it,
+the built-in database or Oracle. The guide on the VM is `cpc-kit/README.txt`. The rest of this file describes the
+one-file bundle.
+
 ## 2. What exists in the repository
 
 | Path | Used on | What it is |

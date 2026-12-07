@@ -30,9 +30,18 @@ Open http://127.0.0.1:8770 and sign in as `mock.admin` (password `Mock-Pass-123`
 Everything runs on the local network: the application server, the database (SQLite demo or Oracle), the company
 directory (LDAP) and the browsers. There is no e-mail, no CDN and no online service; fonts and icons are in the project.
 
-**The company's Linux VM (Docker): read `internet-to-local.md`.** On the internet-connected PC,
-`predeployment\build.ps1` builds one file `dist\cpc-<version>.tar.gz` (the app image, nginx, the deployment files,
-the Oracle scripts); on the VM it is unpacked and started with `scripts/install.sh` (`deployment/README.md`).
+**The company's Linux VM (Docker): read `internet-to-local.md`.** Two ways, both offline on the VM:
+
+- **The kit folder, no Docker on the PC** (27 Nov 2026, same as Asset Availability's `asset-kit`):
+  `powershell -ExecutionPolicy Bypass -File scripts\update_kit.ps1` builds `cpc-kit\` (git-ignored, ~80 MB: the code,
+  the Linux wheels, the Python and nginx images fetched by `scripts\fetch_image.py`, `install.sh`, `app.sh`, templates,
+  guides, `SHA256SUMS`). Copy the folder to the VM and run `bash install.sh` (its guide: `cpc-kit/README.txt`; the
+  kit's own files are tracked in `predeployment/kit/`). The image is built on the VM from the wheels; the app runs as
+  container `cpc` on port **8082** (`MODE=http`, `https` with the kit's nginx, or `nginx-host`), data in the volume
+  `cpc-data` (`bash app.sh backup` / `restore`).
+- **One file, Docker Desktop on the PC**: `predeployment\build.ps1` builds `dist\cpc-<version>.tar.gz` (the app image,
+  nginx, the deployment files, the Oracle scripts); on the VM it is unpacked and started with `install.sh`
+  (`deployment/README.md`), installed into `/opt/cpc`.
 
 **A Windows server instead** (the steps below): the same offline packages from `wheelhouse\`; in production run
 `python serve.py` from `backend\` behind the company HTTPS proxy with `TRUSTED_PROXY_COUNT` set.
@@ -184,6 +193,8 @@ conducting section». Units do not limit access (department scope is unchanged).
 - `frontend/js/pages/` — one module per page; `components/drilldown.js` — figure → records.
 - `db/sqlite`, `db/oracle` — twin schema scripts; `docs/oracle-migration.md` — DBA guide and grants.
 - `docs/LDAP_SETUP.txt`, `docs/LDAP_IT_MANUAL.md`, `ldap.env.example` — directory sign-in.
+- `docs/PROMPT_TEMPLATE.md` — the prompt for asking an AI assistant for a new page or project: the features to fill
+  in, the rules, and when it must stop and come back (e.g. something looks corrupted, data could be lost).
 
 ### Commands (from `backend/`)
 - `flask --app wsgi check-schema` · `create-user --username U12345 --role SYS_ADMIN` · `seed-reference --actor U12345`

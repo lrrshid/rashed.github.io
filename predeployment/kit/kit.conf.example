@@ -1,0 +1,24 @@
+# How install.sh runs the app on this server. Copy to kit.conf and change what you need; install.sh reads it every
+# time, so an update (a new kit folder) keeps the same choices when you copy kit.conf across (README.txt, "Updating").
+# The same names given on the command line win for that one run:  MODE=https bash install.sh
+# Not secret: no passwords here (they go in app.env / ldap.env).
+
+# http        plain http://<VM>:PORT  (a first test; with app.env the sign-in cookie needs HTTPS, see app.env.example)
+# https       HTTPS with the nginx container in this kit, on HTTPS_PORT and HTTP_PORT (http only redirects to https).
+#             Needs nginx/certs/server.crt and server.key (nginx/certs/README.txt).
+# nginx-host  HTTPS with nginx already installed on this VM (for example shared with other apps):
+#             the app listens on 127.0.0.1:PORT and /etc/nginx/conf.d/cpc.conf forwards to it.
+MODE=http
+
+# The app's port for MODE=http and MODE=nginx-host (8082: next to the Fleet Defect Dashboard on 8080 and Asset
+# Availability on 8081).
+PORT=8082
+
+# MODE=https only: the ports nginx publishes on this server. Another app's nginx already on 443? Use MODE=nginx-host.
+HTTPS_PORT=443
+HTTP_PORT=80
+
+# Names the containers must reach but the server's DNS does not know (the domain controllers, the Oracle host):
+# name:IP pairs separated by spaces. Leave empty when DNS knows them (best).
+#   ADD_HOSTS="dc01.company.local:10.0.0.10 dc02.company.local:10.0.0.11 oracle.company.local:10.0.0.30"
+ADD_HOSTS=
