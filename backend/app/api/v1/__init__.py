@@ -113,5 +113,5 @@ def user():
 
 
 # Route modules register themselves on `bp`.
-from . import (admin, capabilities, connections, dashboard, documents_alerts, health, operations, projects,  # noqa: E402,F401
-               reports, session, tracking, users)
+from . import (admin, capabilities, connections, dashboard, documents_alerts, health, library, operations,  # noqa: E402,F401
+               projects, reports, session, tracking, ui_texts, units, users)

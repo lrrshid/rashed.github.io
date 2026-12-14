@@ -9,6 +9,7 @@ import { card, categoryGlyph, dl, errorBox, historyList, loadingBox, meter, refN
 import { confirmDialog } from '../components/modal.js';
 import { openAssetForm } from './forms.js';
 import { fieldLabel } from './field-labels.js';
+import { documentsPanel } from './record-documents.js';
 
 export async function render(container, ctx) {
   let tab = ctx.query.tab || 'overview';
@@ -50,7 +51,7 @@ export async function render(container, ctx) {
         ])),
       actions));
 
-    const tabBar = tabs(['overview', 'acquisition', 'readiness', 'history', 'tests', 'maintenance', 'activity'].map((k) => ({ key: k, label: t(`asset.tabs.${k}`) })), tab, (k) => { tab = k; ctx.setQuery({ tab: k }); load(); });
+    const tabBar = tabs(['overview', 'acquisition', 'readiness', 'history', 'tests', 'maintenance', 'documents', 'activity'].map((k) => ({ key: k, label: t(`asset.tabs.${k}`) })), tab, (k) => { tab = k; ctx.setQuery({ tab: k }); load(); });
     const body = h('div', { class: 'stack' });
     replace(container, header, h('div', { class: 'section-label' }), tabBar, body);
 
@@ -95,6 +96,9 @@ export async function render(container, ctx) {
         h('div', {}, h('strong', { class: 'mono', text: `${m.code} ` }), name(m, 'title'), ' ', statusBadge('MAINTENANCE', m.status)),
         h('div', { class: 'muted small', text: `${formatDate(m.startDate)} → ${formatDate(m.actualEndDate || m.expectedEndDate)} · ${formatPercent(m.progressPct)}` }))))
         : h('div', { class: 'empty', text: t('history.empty') })));
+    }
+    if (tab === 'documents') {
+      body.append(card(t('asset.tabs.documents'), documentsPanel({ entityType: 'ASSET', entityId: asset.id, code: asset.code })));
     }
     if (tab === 'activity') {
       const box = h('div', {}, loadingBox());

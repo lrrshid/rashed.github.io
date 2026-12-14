@@ -142,6 +142,12 @@ ORG_UNITS = (
     ("CAP-DEV", "Capability Development Section", "شعبة تطوير القدرات", "CAP-DEV-DIR"),
 )
 
+# Unit abilities (owner, 10 Dec 2026): the sixteen units around the "unit abilities" circle, renamed on the page.
+CAPABILITY_UNITS = tuple((f"UNIT-{i:02d}", f"Unit {i}", f"الوحدة {i}") for i in range(1, 17))
+# The capability list a unit's new capability is chosen from (owner, 14 Dec 2026: "a tab which consist of 11
+# capability"): named "Capability 1"... until the System administrator renames, adds or deletes them on the page.
+CAPABILITY_LIST = tuple((f"CAP-{i:02d}", f"Capability {i}", f"القدرة {i}") for i in range(1, 12))
+
 CATEGORIES = (
     ("UAV", "Unmanned aerial vehicles", "المركبات الجوية غير المأهولة"),
     ("UGV", "Unmanned ground vehicles", "المركبات البرية غير المأهولة"),
@@ -220,6 +226,9 @@ SETTINGS = {
     "health.risk": {"critical": 15, "high": 10, "medium": 5},
     # Readiness: the overall figure is a weighted average of the four dimensions (weights in percent).
     "readiness.weights": {"operational": 40, "technical": 30, "mission": 20, "maintenance": 10},
+    # A unit capability's acquisition plan (owner's table, 14 Dec 2026): the share of each phase in its completion, in
+    # percent (the owner's chart: phase one 40, phase two 20, phase three 40).
+    "units.phase_weights": {"phase1": 40, "phase2": 20, "phase3": 40},
     # Assets older than this many years are flagged for replacement in decision support.
     "assets.replacement_age_years": 3.8,
     # Printed in every report header.

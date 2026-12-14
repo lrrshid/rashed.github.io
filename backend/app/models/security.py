@@ -7,7 +7,7 @@ from sqlalchemy import BigInteger, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..core.database import UTCDateTime
-from .base import AuditedMixin, Base, IdType, id_column
+from .base import ArchivableMixin, AuditedMixin, Base, IdType, id_column
 
 ROLE_SYS_ADMIN = "SYS_ADMIN"  # the role of the break-glass account; also the seeded system administrator
 
@@ -174,6 +174,19 @@ class AppSetting(AuditedMixin, Base):
     id: Mapped[int] = id_column("app_setting_seq")
     setting_key: Mapped[str] = mapped_column(String(60), nullable=False, unique=True)
     value_json: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class UiText(AuditedMixin, ArchivableMixin, Base):
+    """An interface text a system administrator changed on the website (services/ui_text_service.py): the label's key
+    in frontend/js/labels*.js and the text shown instead of the built-in one, per language. Archived = the built-in
+    text again."""
+
+    __tablename__ = "ui_text"
+
+    id: Mapped[int] = id_column("ui_text_seq")
+    lang: Mapped[str] = mapped_column(String(2), nullable=False)
+    text_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    value_text: Mapped[str] = mapped_column(String(2000), nullable=False)
 
 
 class SavedView(Base):

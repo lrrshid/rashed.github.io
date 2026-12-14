@@ -6,6 +6,7 @@ import { name, t } from '../labels.js';
 import { formatCount, formatDate } from '../lib/format.js';
 import { dataTable, errorBox, kpiTile, loadingBox, priorityBadge, statusBadge } from '../components/ui.js';
 import { openIssueForm } from './project-forms.js';
+import { documentsButton } from './record-documents.js';
 
 export function issueColumns({ withProject = true, onEdit } = {}) {
   return [
@@ -19,6 +20,7 @@ export function issueColumns({ withProject = true, onEdit } = {}) {
     { key: 'status', label: t('fields.status'), render: (i) => statusBadge('ISSUE', i.status) },
     { key: 'escalated', label: t('issues.fields.escalated'), render: (i) => (i.escalated ? h('span', { class: 'badge c-red', text: t('common.yes') }) : t('common.no')) },
     { key: 'resolution', label: t('issues.fields.resolution'), render: (i) => name(i, 'resolution') },
+    { key: 'docs', label: t('attachments.files'), render: (i) => documentsButton({ entityType: 'ISSUE', entityId: i.id, code: i.code }) },
     onEdit ? { key: 'edit', label: '', render: (i) => h('button', { type: 'button', class: 'btn btn-sm', 'aria-label': t('common.edit'), onclick: () => onEdit(i) }, icon('edit')) } : null,
   ].filter(Boolean);
 }

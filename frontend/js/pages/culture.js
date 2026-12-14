@@ -1,18 +1,17 @@
-// Culture (/culture/references, /culture/guide, /culture/acquisition): three libraries of scanned documents, the
-// references, the user guides and the acquisition plans. Each scan is a versioned document of the culture library
-// (entity LIBRARY on the server), seen by everyone; adding one needs the "edit documents" permission.
+// Culture (/culture/references): the library of scanned references. Each scan is a versioned document of the library
+// (entity LIBRARY on the server), seen by everyone; adding one needs the "edit documents" permission. The user guides
+// and acquisition plans moved to Concept of use and Acquisition (pages/library.js, 7 Dec 2026). "Open" opens the
+// document window (components/document-window.js): versions, more files, deleting old files or the reference.
 import { api, request } from '../api.js';
 import { h, icon, replace } from '../lib/dom.js';
 import { name, t } from '../labels.js';
 import { formatDate } from '../lib/format.js';
 import { dataTable, errorBox, loadingBox, toast } from '../components/ui.js';
-import { ACCEPT, MAX_BYTES, canAttach, canReplace, currentFile } from '../components/attachments.js';
+import { MAX_BYTES, canAttach, currentFile, openButton } from '../components/attachments.js';
 import { formDialog } from './forms.js';
 
 const PAGES = {
   '/culture/references': { key: 'references', docType: 'REFERENCE' },
-  '/culture/guide': { key: 'guide', docType: 'USER_GUIDE' },
-  '/culture/acquisition': { key: 'acquisition', docType: 'ACQUISITION_PLAN' },
 };
 const LIBRARY_ID = '1';
 
@@ -35,9 +34,10 @@ export async function render(container) {
         { key: 'date', label: t('culture.fields.date'), render: (doc) => (doc.latest ? formatDate(doc.latest.uploadedAt.slice(0, 10)) : null) },
         { key: 'by', label: t('culture.fields.by'), render: (doc) => (doc.latest ? doc.latest.uploadedBy : null) },
         { key: 'code', label: t('culture.fields.code'), render: (doc) => h('span', { class: 'mono small', text: doc.code }) },
-        // A newer file replaces what everyone sees: a change (records.change), unless the document has no file yet.
-        canAttach() ? { key: 'new', label: '', render: (doc) => ((doc.currentVersion ? canReplace() : canAttach()) ? newVersionButton(doc, load) : null) } : null,
-      ].filter(Boolean), d.items, { empty: t(`culture.${page.key}.empty`) }));
+        // The document window: its files, a newer file (records.change unless it has none yet), deleting old files or
+        // the reference itself.
+        { key: 'open', label: '', render: (doc) => openButton(doc.id, name(doc, 'title'), load) },
+      ], d.items, { empty: t(`culture.${page.key}.empty`) }));
   }
   await load();
 }
@@ -72,18 +72,4 @@ async function addScan(page, onSaved) {
     },
     onSaved,
   });
-}
-
-function newVersionButton(doc, onChanged) {
-  const input = h('input', { type: 'file', accept: ACCEPT, class: 'slot-input', 'aria-label': t('culture.newVersion') });
-  const button = h('button', { type: 'button', class: 'btn btn-sm' }, icon('restore'), t('culture.newVersion'));
-  button.addEventListener('click', () => input.click());
-  input.addEventListener('change', async () => {
-    const file = input.files[0];
-    if (!file) return;
-    if (file.size > MAX_BYTES) { toast(t('documents.tooBig'), true); return; }
-    button.disabled = true;
-    try { await upload(doc.id, file); toast(t('attachments.saved')); onChanged(); } catch (e) { toast(e.message, true); } finally { button.disabled = false; }
-  });
-  return h('div', { class: 'slot-action' }, input, button);
 }

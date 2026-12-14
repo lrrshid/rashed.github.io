@@ -86,6 +86,149 @@ a colours button (top bar and sign-in page) with ready-made palettes for this de
 saved for everyone; saving in Settings > Appearance clears it on that device), which also leads administrators to
 Settings > Appearance.
 
+**Edit texts «تعديل النصوص» (7 Dec 2026).** Owner: "the system administrator can edit any text in the website and save
+it; it stays edited", then "only for the System administrator role": the role `SYS_ADMIN` only, not the commander and
+heads who also hold `admin` (`auth.can_edit_texts` / `require_edit_texts`, frontend `canEditTexts`; real role only,
+never in a preview). That role has a pencil button in the top bar: with it on (kept for the browser tab, `cpc.textEdit`), the text under the pointer is outlined
+and a click opens the editor instead of the click's usual action (Ctrl + click still opens menus and pages). The
+clicked words are matched to their label in `labels*.js` (exact text, then `{placeholder}` templates, then labels
+inside a longer text; labels this page used come first when several match). Saving keeps the text for the interface
+language in `UI_TEXT` (`services/ui_text_service.py`, API `GET /ui-texts` public, `GET /ui-texts/changed`,
+`PUT /ui-texts/<lang>/<key>`, `POST /ui-texts/<lang>/<key>/archive` = back to the original; never deleted, audited,
+tracked as `UI_TEXT`). `main.js` loads the texts at boot and `t()` shows them before the built-in ones
+(`setTextOverrides`; a group of labels asked for at once gets them laid over it). Settings > «Interface texts» finds
+any label by its words or key (the sign-in page, messages and tooltips too) and lists the changed ones. Only labels
+can be changed: names of records and list entries are data and keep their own forms; messages written by the server
+(`serverText`) and report titles built on the server are not labels. Scripts `db/sqlite/V010`, `db/oracle/V012`
+(+ the `ui_text` grant). Code: `components/text-editor.js`.
+
+**Studies, Acquisition, Concept of use «الدراسات، الاستحواذ، مفهوم الاستخدام» (7 Dec 2026).** Owner: a "Studies" tab
+under Home that takes Word or Excel files or a written paragraph kept as a notebook page, each with an optional
+reference number; the acquisition plan moves out of Culture into an "Acquisition" tab with the plan and an acquisition
+mechanism; the user guide moves out of Culture into "Concept of use", by capability ("what it is and how to use it").
+One table `LIBRARY_ENTRY` (section `STUDY` / `ACQUISITION_PLAN` / `ACQUISITION_MECHANISM` / `CONCEPT_OF_USE`, code
+STD/ACP/ACM/COU-nnn, titles, optional `reference_no`, `model_id` for concept of use only, `body_text` and/or a
+`document_id`). The file is a versioned `DOCUMENT` (types `STUDY`, `ACQUISITION_PLAN`, `ACQ_MECHANISM`, `USER_GUIDE`),
+Word or Excel only, checked from the bytes (`document_service.check_word_excel`; .docx/.xlsx and legacy .doc/.xls);
+those types are refused on `/documents` so they only come in through an entry. `services/library_service.py`, API
+`GET|POST /library/<studies|acquisition-plan|acquisition-mechanism|concept-of-use>`, `GET|PATCH /library/entries/<id>`,
+`POST /library/entries/<id>/file` (new version), `POST /library/entries/<id>/archive` (archives its file too;
+`archived: false` restores both). Archived entries are kept: «Show archived» on each page (`?archived=true`) lists
+them marked, their files still open, and `records.change` restores them. **Delete** (owner, 8 Dec 2026, an exception to
+"archive, never delete" the owner chose as "hidden for good, kept in audit"): a red button beside Archive and beside
+Restore, `DELETE /library/entries/<id>` (`records.change`, optimistic `version`), sets `deleted_at`/`deleted_by`; the
+entry leaves every list and address (404), its file's document is archived and no longer served
+(`document_service._of_deleted_entry`), nothing restores it from the screen, and the audit history keeps a `DELETE`
+event with the entry as it was (scripts `db/sqlite/V012`, `db/oracle/V014`, no new grant);
+`edit.documents` adds, `records.change` changes; audited, tracked as `LIBRARY_ENTRY`. Pages `pages/library.js`
+(`/studies`, `/acquisition/plan`, `/acquisition/mechanism`, `/concept-of-use`; the old `/acquisition`,
+`/culture/acquisition`, `/culture/guide` redirect); Culture keeps References only. Scripts `db/sqlite/V011`,
+`db/oracle/V013` (+ the `library_entry` grant) also move the existing Culture user guides and acquisition plans into
+entries.
+
+**Documents: Open, add files, delete old files «فتح المستند، إضافة ملفات، حذف الملفات القديمة» (10 Dec 2026).** Owner:
+"when I click Open, make it editable: add more files or delete old ones". «Open» on Documents now opens the document
+(it used to download the current file; «Open current file» in the window does that). There, «Add files» takes several
+files at once, each uploaded in turn as the next version (the last one becomes current; a role that only adds may give
+a new document its first file, one file only); every version can be opened; and `records.change` (the same rule as
+archiving, as the owner chose for deleting library entries) may delete any version except the current one (409
+`CURRENT_VERSION`: upload a newer one first). `DOCUMENT_VERSION` stays append-only: a deletion is a row of the
+append-only `DOCUMENT_VERSION_DELETION` (scripts `db/sqlite/V013`, `db/oracle/V015`, grant `SELECT, INSERT`), after
+which `document_service` no longer lists or serves that version; the bytes stay on disk (the same file may back
+another version) and the audit history has a `DELETE_VERSION` event naming the file.
+`DELETE /documents/<id>/versions/<n>` (`{reason}` optional), tracked as a DELETE of the document. Then (same day) the
+owner asked "where to delete" on a document whose only file is current, and chose a **Delete document** button: red,
+in the window beside «Open current file» (`records.change`; not on Studies / Acquisition / Concept of use files, which
+go with their entry: 409 `LIBRARY_ENTRY_FILE`). `DELETE /documents/<id>` (`{version, reason}` optional) archives the
+document (so every list, report and record-page slot leaves it out; a new scan in that slot starts a new document)
+and sets `document.deleted_at`/`deleted_by` (its address and files answer 404, nothing restores it), audit `DELETE`;
+scripts `db/sqlite/V014`, `db/oracle/V016`, no new grant.
+
+**The document window everywhere «نافذة المستند في كل مكان» (10 Dec 2026).** Owner: "add the same feature in all the
+tabs that can receive attachments", and yes to giving projects and assets attachments. The window moved to
+`components/document-window.js` (`openDocument(id, {onChanged})`, also used by Documents). It opens from: the
+«Attached» mark of a slot in a table (Maintenance > capability, Golden-sample trials, and a new «Attachments» column on
+Testing with both scans; `attachments.slotMark(current, label, onChanged)`), «Open» beside a slot's file in a record's
+details (`slotRow`, `attachments.openButton`), «Open» on each Culture reference (replacing its new-version button),
+«Versions» beside a Studies / Acquisition / Concept of use file (not on archived entries), and a new **Documents** tab
+on project and asset pages (`pages/record-documents.js`: the record's documents, «+ Document» with kind, title and first
+file, Open). Deleting a slot's document empties the slot (a later scan starts a new document). The Documents page links
+a project's or asset's document to that tab (`?tab=documents`). No schema change.
+
+**Attachments in every add form «المرفقات في كل نموذج إضافة» (10 Dec 2026).** Owner, on the New project form: "any
+insert button must include attachment feature with the rules that we agreed". The add forms of assets, capability
+models, requirements, projects, milestones, risks, issues and development opportunities end with an **Attachments**
+field (several files; then the document type they are) for people with `edit.documents` (`forms.js`
+`withAttachments(spec, isNew)` and `saveWithAttachments(entityType, data, save)`; not on edit forms). The record is
+saved first, then each file goes to `POST /documents/upload` (multipart `entityType, entityId, docType, file`, optional
+`titleEn, titleAr, note`; `document_service.add_with_file`): a new document of the record with that first file, in one
+transaction, titled after the file, with the agreed rules: adding needs `edit.documents` and the record's department;
+later files (new versions) and deleting files or the document need `records.change` in the document window. The kinds
+are the ten general ones (`GENERAL_DOC_TYPES`, frontend `DOC_KINDS`), never a slot's scan or a library kind; a refused
+file is named in a message and the record stays saved. Tracked as UPLOAD of the record. «+ Document» on a record's
+Documents tab and on the Documents page also use it (one request; the title may be left empty). Documents can now
+belong to a **milestone, risk, issue or development opportunity** (department of their project; development: none),
+shown from a new «Attachments» button in their table rows (`record-documents.documentsButton`, a window with the same
+list); capability models get a **Documents** tab and requirements a Documents card. Scripts `db/sqlite/V015` (DOCUMENT
+rebuilt with the wider entity check, all columns kept) and `db/oracle/V017` (`ck_document_entity`), no new grant.
+Tests, maintenance orders and golden-sample trials keep their own scan fields (already in their add forms); Settings
+forms (users, lists, roles, connections, report schedules) have no attachments.
+
+**Unit abilities «قدرات الوحدات» (10 Dec 2026).** Owner, with a picture of 16 "unit" circles around a "unit abilities"
+circle: "add green color new tab call it unit abilities ... it show the units ... the name should be editable. inside
+each unit we have key models tab which can import attachments as excel, pdf and word, the budget tab which also can
+import attachments ..., adding capability tab, daily tracking of the capability tab, workflow". A green «Unit
+abilities» button on the home banner (and a sidebar entry) opens `/units` (`pages/units.js`). `/units/:id`: Rename,
+figures computed from the rows
+(key models, capabilities being added, operational, budget allocated / spent, last daily update) and five tabs:
+**Key models** (capability models with a quantity, plus files), **Budget** (lines by fiscal year with allocated, spent,
+remaining, totals per year, plus files), **Adding capability** (title, model, quantity, target date, workflow stage),
+**Daily tracking** (date, the capability or the unit in general, status On track / At risk / Delayed / Completed,
+progress %, what happened; a capability's latest update shows on it) and **Workflow** (a board of the seven stages
+Request → Study → Approval → Acquisition → Delivery → Testing and evaluation → Operational; the heads move a capability
+on or back). `services/unit_service.py`, `api/v1/units.py`: units are seen by everyone; `edit.models` adds lines,
+`records.change` changes, archives or moves them (`POST /unit-key-models|unit-budget-lines|unit-capabilities|
+unit-daily-logs`, `PATCH .../<id>`, `POST .../<id>/archive`). The files are documents of the unit (`CAPABILITY_UNIT`,
+kinds `UNIT_KEY_MODELS` and `UNIT_BUDGET`) through `POST /documents/upload`, PDF, Word or Excel only (also for later
+versions; `document_service.check_pdf_word_excel`), with the agreed rules (first file `edit.documents`; newer files and
+deleting in the document window, `records.change`). The 16 units («Unit 1»... / «الوحدة 1»...) are reference data
+(`reference_data.CAPABILITY_UNITS`, added by `seed_reference`; the migration adds them to a database that already has
+users). Scripts `db/sqlite/V016` (five tables, DOCUMENT rebuilt with the new kinds) and `db/oracle/V018` (grants
+`SELECT, INSERT, UPDATE` on the five tables).
+*14 Dec 2026, owner: "only the admin can edit unit names, change the illustration graph from branched circle to
+organized list descending."* Renaming a unit (`PATCH /units/<id>`) is for the **System administrator role only**
+(`auth.require_system_admin`, the same check as the interface texts; the other heads holding `admin` get 403, the
+preview is read-only); the Rename buttons show only for it (`state.isSystemAdmin()`). `/units` no longer draws the
+circle: it is one ordered list from the top down, a «Unit abilities» heading with a line running down to Unit 1 ...
+Unit 16 (by `sort_order`), each row with its number, name, code and figures (CSS `.unit-flow`, logical properties,
+the line on the right in Arabic).
+*14 Dec 2026, owner, with a picture of an Arabic three-phase table and an «Acquisition plan» doughnut: "in each adding
+capability, add the table that I provide, attachment in the red must be considered. add a tab which consist of 11
+capability where the user can choose from, the admin can add or delete capability from the capability list menu."*
+**Capability list** «قائمة القدرات»: a new tab of each unit (`CAPABILITY_LIST_ITEM`, one list for every unit; 11
+placeholders «Capability 1»... / «القدرة 1»... in `reference_data.CAPABILITY_LIST`, added by `seed_reference` or the
+migration, waiting for the owner's real names). Each row shows what this unit chose from it and a Choose button (a new
+capability with it); only the **System administrator** adds, renames or deletes one (`/capability-list`,
+`require_system_admin`; deleting archives it: it leaves the list and the choices, the capabilities that chose it keep
+it). A new capability must be chosen from the list (`listItemId`); with no name of its own it takes the chosen one's.
+**Acquisition plan** «خطة الاستحواذ» of each capability, `/units/:id/capabilities/:capId` (`GET /unit-capabilities/<id>`,
+reached from the Adding capability table, the Capability list and the Workflow cards): the owner's table, phase one
+yellow (No., beneficiary, capability components, project name, description, country of origin, local agent, five
+«attachment» cells: public opinion, golden sample, trial form, trial report, higher-level directives), phase two blue
+(project status, contract / PO no., contract start and end, maintenance contract, contract manager, position, project
+value, spent, remaining computed, supply plan by quarter of a year), phase three green (notes = the capability's notes,
+receipt and handover form «attachment» cell, problems and challenges, supply status), each with its completion %; beside
+it the doughnut (each phase's share of the ring filled as far as it is complete, the plan's completion in the middle)
+and «Pictures». The 25 columns are on `UNIT_CAPABILITY`; each phase has its own Edit (`PATCH /unit-capabilities/<id>`,
+records.change; the add form takes phase one and the files). The plan's completion = Σ phase % × share, the shares a
+business rule `units.phase_weights` (40 / 20 / 40, read from the owner's chart; Settings › Business rules, adding up
+to 100). The red cells are document slots (`document_service.SLOTS["UNIT_CAPABILITY"]`, kinds `UCAP_*`, `POST
+/attachments`, the agreed rules: a first file `edit.documents`, a newer one or deleting `records.change` in the document
+window); pictures are `UCAP_PHOTO` documents, PNG or JPEG only (`check_picture`, also for later versions), through
+`POST /documents/upload`. `formDialog` gained `type: 'heading'` and a `hint` under any field. Scripts `db/sqlite/V017`
+(DOCUMENT rebuilt with the new kinds, the list table, the columns) and `db/oracle/V019` (grant on
+`capability_list_item`). Tests `test_units.py` (list, plan, cells and pictures).
+
 **User tracking «تتبع المستخدمين» (25 Nov 2026).** Replaces the user board (owner: the commander sees everything people
 do). Every API request that is an action writes one `ACTION_LOG` row (`services/tracking_service.py`, called by the
 `api/v1` after-request hook in its own short transaction): sign-ins (failed ones too) and sign-outs, every change asked
@@ -201,4 +344,4 @@ conducting section». Units do not limit access (department scope is unchanged).
 - `take-snapshot` (daily KPI values) · `run-schedules` (daily scheduled reports) · `check-ldap [--username U12345]` · `set-break-glass-password` · `purge-sessions`
 
 ### Tests
-`scripts\run_tests.ps1` runs the unit + integration suite (420 tests) and the frontend checks. `..\.venv\Scripts\python.exe -m pytest` from `backend/` (unit + integration; the e2e and oracle markers are opt-in).
+`scripts\run_tests.ps1` runs the unit + integration suite (445 tests) and the frontend checks. `..\.venv\Scripts\python.exe -m pytest` from `backend/` (unit + integration; the e2e and oracle markers are opt-in).

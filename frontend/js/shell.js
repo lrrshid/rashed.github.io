@@ -7,13 +7,18 @@ import { canTrack, departmentsInScope, isAdmin, lookupList, setDepartment, setVi
 import { name, t } from './labels.js';
 import { mode, setMode } from './lib/theme.js';
 import { paletteButton } from './components/palette.js';
+import { textEditButton } from './components/text-editor.js';
 import { navigate } from './router.js';
 
 // [key, path, icon, children]
 function navModel() {
   return [
     ['home', '/', 'home'],
-    ['culture', null, 'book', [['references', '/culture/references'], ['userGuide', '/culture/guide'], ['acquisitionPlan', '/culture/acquisition']]],
+    ['units', '/units', 'grid'],
+    ['studies', '/studies', 'file'],
+    ['culture', null, 'book', [['references', '/culture/references']]],
+    ['acquisition', null, 'list', [['acquisitionPlan', '/acquisition/plan'], ['acquisitionMechanism', '/acquisition/mechanism']]],
+    ['conceptOfUse', '/concept-of-use', 'drone'],
     ['capabilities', null, 'layers', [
       ['allCapabilities', '/capabilities'],
       ...lookupList('categories').filter((c) => !c.archived).map((c) => [`cat:${c.code}`, `/capabilities/category/${c.code}`, null, null, `${c.code} · ${name(c)}`]),
@@ -115,7 +120,9 @@ export function renderTopbar() {
     modeBtn.setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false');
     replace(modeBtn, icon(next === 'dark' ? 'sun' : 'moon'));
   });
-  const quick = h('div', { class: 'topbar-quick' }, modeBtn, paletteButton({ buttonClass: 'btn btn-icon', forEveryone: isAdmin() }));
+  // System administrators: "Edit texts" (click any text of the website to change it for everyone).
+  const quick = h('div', { class: 'topbar-quick' }, modeBtn, paletteButton({ buttonClass: 'btn btn-icon', forEveryone: isAdmin() }),
+    textEditButton());
 
   replace(bar,
     h('button', { type: 'button', class: 'btn btn-icon menu-btn', 'aria-label': t('top.menu'), onclick: () => document.getElementById('app').classList.toggle('nav-open') }, icon('menu')),

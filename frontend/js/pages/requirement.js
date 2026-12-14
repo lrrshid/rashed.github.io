@@ -9,6 +9,7 @@ import { openDrill } from '../components/drilldown.js';
 import { card, dataTable, dl, errorBox, historyList, kpiTile, loadingBox, meter, priorityBadge, refName, statusBadge, toast } from '../components/ui.js';
 import { openRequirementForm } from './forms.js';
 import { fieldLabel } from './field-labels.js';
+import { documentsPanel } from './record-documents.js';
 
 export async function render(container, ctx) {
   async function load() {
@@ -50,6 +51,8 @@ export async function render(container, ctx) {
           { key: 'qty', label: t('fields.requiredQty'), num: true, render: (p) => formatCount(p.quantity) },
           { key: 'fc', label: t('completion.forecast'), render: (p) => (p.countsInForecast ? t('common.yes') : t('common.no')) },
         ], r.projects || []))),
+      h('div', { class: 'section-label' }),
+      card(t('asset.tabs.documents'), documentsPanel({ entityType: 'CAPABILITY_REQUIREMENT', entityId: r.id, code: r.code })),
       h('div', { class: 'section-label' }),
       card(t('asset.tabs.activity'), history));
     try {

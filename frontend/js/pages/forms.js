@@ -2,7 +2,7 @@
 // (English and Arabic names) side by side; the server validates everything again and its field errors are shown
 // under the fields they name.
 import { api } from '../api.js';
-import { ACCEPT, fileUrl } from '../components/attachments.js';
+import { ACCEPT, DOC_KINDS, canAttach, checkFiles, fileUrl, uploadAll } from '../components/attachments.js';
 import { h } from '../lib/dom.js';
 import { lookupList, statuses } from '../lib/state.js';
 import { name, t } from '../labels.js';
@@ -10,15 +10,22 @@ import { dateField } from '../components/date-field.js';
 import { openModal } from '../components/modal.js';
 import { listOptions, toast } from '../components/ui.js';
 
-// spec: [{ key, label, type: text|number|select|date|textarea|checks|bool|file, options, required, span, dir, showWhen }]
+// spec: [{ key, label, type: text|number|select|date|textarea|checks|bool|file|files|heading, options, required, span, dir,
+// hint, showWhen }]
 // showWhen(values): the field is shown only while it answers true (re-checked on every change); a hidden field sends its
-// empty value ([] or null), so the server never gets a choice the person could not see.
+// empty value ([] or null), so the server never gets a choice the person could not see. A heading only titles the
+// fields after it (it has no value).
 export function formDialog({ title, spec, values = {}, submit, onSaved, size = 'lg', withReason = false }) {
   const controls = {};
   const errors = {};
   const wrappers = {};
   const grid = h('div', { class: 'form-grid' });
+  const fields = spec.filter((f) => f.type !== 'heading');
   for (const f of spec) {
+    if (f.type === 'heading') {
+      grid.append(h('div', { class: 'form-section span-all', role: 'heading', 'aria-level': '3', text: f.label }));
+      continue;
+    }
     let control;
     const value = values[f.key];
     if (f.type === 'select') {
@@ -42,6 +49,11 @@ export function formDialog({ title, spec, values = {}, submit, onSaved, size = '
         h('a', { href: fileUrl(f.current.id), target: '_blank', rel: 'noopener', text: `${f.current.fileName} (v${f.current.version})` }),
         ` · ${t('attachments.newVersionHint')}`) : null);
       control.fileInput = input;
+    } else if (f.type === 'files') {
+      // Several files at once (withAttachments below); read as a list.
+      const input = h('input', { type: 'file', class: 'input', multiple: true, accept: f.accept || ACCEPT });
+      control = h('div', { class: 'file-field' }, input, f.hint ? h('div', { class: 'muted small', text: f.hint }) : null);
+      control.fileInput = input;
     } else if (f.type === 'bool') {
       control = h('select', { class: 'select' }, h('option', { value: '', text: t('common.none') }),
         h('option', { value: 'true', text: t('common.yes'), selected: value === true || undefined }),
@@ -58,10 +70,10 @@ export function formDialog({ title, spec, values = {}, submit, onSaved, size = '
     if (input && f.type !== 'checks') input.id = id;
     wrappers[f.key] = h('div', { class: `field ${f.span ? 'span-all' : ''}` },
       f.type === 'checks' ? h('span', { class: 'label', text: f.label + (f.required ? ' *' : '') }) : h('label', { for: id, text: f.label + (f.required ? ' *' : '') }),
-      control, err);
+      control, f.hint && f.type !== 'files' ? h('div', { class: 'muted small', text: f.hint }) : null, err);
     grid.append(wrappers[f.key]);
   }
-  const conditional = spec.filter((f) => f.showWhen);
+  const conditional = fields.filter((f) => f.showWhen);
   const applyConditions = () => {
     const now = read();
     for (const f of conditional) wrappers[f.key].hidden = !f.showWhen(now);
@@ -84,15 +96,16 @@ export function formDialog({ title, spec, values = {}, submit, onSaved, size = '
 
   function read() {
     const out = {};
-    for (const f of spec) {
+    for (const f of fields) {
       if (f.readonly) continue;
       const c = controls[f.key];
       let v;
-      if (wrappers[f.key].hidden) v = f.type === 'checks' ? [] : null;  // not shown: not chosen
+      if (wrappers[f.key].hidden) v = f.type === 'checks' || f.type === 'files' ? [] : null;  // not shown: not chosen
       else if (f.type === 'checks') v = [...c.querySelectorAll('input:checked')].map((i) => i.value);
       else if (f.type === 'date') v = c.dateInput.value || (c.dateInput.dateInvalid ? 'invalid' : null);
       else if (f.type === 'bool') v = c.value === '' ? null : c.value === 'true';
       else if (f.type === 'file') v = c.fileInput.files[0] || null;
+      else if (f.type === 'files') v = [...c.fileInput.files];
       else if (f.type === 'number') v = c.value === '' ? null : Number(c.value);
       else v = c.value.trim() === '' ? null : c.value.trim();
       out[f.key] = v;
@@ -135,11 +148,38 @@ export function diff(before, after) {
   return out;
 }
 
+// Attachments in an add form (owner, 10 Dec 2026: "any insert button must include attachment feature with the rules
+// that we agreed"): files chosen with a new record become its documents once it is saved, by the same rules as
+// + Document (edit.documents and access to the record's department; replacing or deleting a file later needs
+// records.change, in the document window). Shown only to whoever may add documents; not on edit forms, where the
+// record's documents are added from the record itself.
+export function withAttachments(spec, isNew) {
+  if (!isNew || !canAttach()) return spec;
+  return [...spec,
+    { key: 'attachFiles', label: t('attachments.files'), type: 'files', span: true, hint: t('attachments.filesHint') },
+    { key: 'attachKind', label: t('attachments.kind'), type: 'select', required: true,
+      options: DOC_KINDS.map((k) => ({ value: k, label: t(`documents.types.${k}`) })), showWhen: (d) => (d.attachFiles || []).length > 0 }];
+}
+
+// The submit of an add form with attachments: the files are taken out of the record's data (too large ones refused
+// before anything is saved), the record is saved by save(data), then each file is added as one of its documents.
+export async function saveWithAttachments(entityType, data, save) {
+  const files = data.attachFiles || [];
+  const kind = data.attachKind || DOC_KINDS[0];
+  const record = { ...data };
+  delete record.attachFiles;
+  delete record.attachKind;
+  checkFiles(files);
+  const saved = await save(record);
+  if (files.length && saved && saved.id) await uploadAll(entityType, saved.id, files, kind);
+  return saved;
+}
+
 const pct = (key, label) => ({ key, label, type: 'number', step: 1 });
 
 export function openAssetForm(asset, onSaved) {
   const models = lookupList('models').filter((m) => !m.archived || (asset && asset.model && asset.model.id === m.id));
-  const spec = [
+  const spec = withAttachments([
     { key: 'code', label: t('fields.assetId'), required: true, max: 30, readonly: Boolean(asset), dir: 'ltr' },
     { key: 'serialNumber', label: t('fields.serial'), max: 60, dir: 'ltr' },
     { key: 'modelId', label: t('fields.model'), type: 'select', required: true, options: models.map((m) => ({ value: m.id, label: `${m.code} · ${name(m)}` })) },
@@ -159,7 +199,7 @@ export function openAssetForm(asset, onSaved) {
     { key: 'responsibleEn', label: `${t('fields.responsible')} (EN)`, max: 160, dir: 'ltr' },
     { key: 'responsibleAr', label: `${t('fields.responsible')} (ع)`, max: 160, dir: 'rtl' },
     { key: 'notes', label: t('fields.notes'), type: 'textarea', span: true },
-  ];
+  ], !asset);
   const values = asset ? {
     code: asset.code, serialNumber: asset.serialNumber, modelId: asset.model && asset.model.id, departmentId: asset.department && asset.department.id,
     statusCode: asset.status, siteId: asset.site && asset.site.id, readinessOperational: asset.readiness.operational,
@@ -171,13 +211,14 @@ export function openAssetForm(asset, onSaved) {
   } : { statusCode: 'UNDER_ACQUISITION' };
   formDialog({
     title: asset ? t('asset.editTitle', { code: asset.code }) : t('asset.newTitle'), spec, values, withReason: Boolean(asset),
-    submit: (data) => (asset ? api.patch(`/assets/${asset.id}`, { ...diff(values, data), version: asset.version }) : api.post('/assets', data)),
+    submit: (data) => (asset ? api.patch(`/assets/${asset.id}`, { ...diff(values, data), version: asset.version })
+      : saveWithAttachments('ASSET', data, (d) => api.post('/assets', d))),
     onSaved,
   });
 }
 
 export function openModelForm(model, onSaved) {
-  const spec = [
+  const spec = withAttachments([
     { key: 'code', label: t('fields.code'), required: true, max: 20, readonly: Boolean(model), dir: 'ltr' },
     { key: 'categoryId', label: t('fields.category'), type: 'select', required: true, options: listOptions(lookupList('categories'), { withCode: true }) },
     { key: 'nameEn', label: t('fields.nameEn'), required: true, max: 160, dir: 'ltr' },
@@ -187,12 +228,13 @@ export function openModelForm(model, onSaved) {
     { key: 'manufacturerId', label: t('fields.manufacturer'), type: 'select', options: lookupList('organizations').filter((o) => o.kind !== 'SUPPLIER').map((o) => ({ value: o.id, label: name(o) })) },
     { key: 'unitCost', label: t('fields.unitCost'), type: 'number' },
     { key: 'notes', label: t('fields.notes'), type: 'textarea', span: true },
-  ];
+  ], !model);
   const values = model ? { code: model.code, categoryId: model.category && model.category.id, nameEn: model.nameEn, nameAr: model.nameAr,
     roleEn: model.roleEn, roleAr: model.roleAr, manufacturerId: model.manufacturer && model.manufacturer.id, unitCost: model.unitCost, notes: model.notes } : {};
   formDialog({
     title: model ? t('model.editTitle', { code: model.code }) : t('model.newTitle'), spec, values, withReason: Boolean(model),
-    submit: (data) => (model ? api.patch(`/models/${model.id}`, { ...diff(values, data), version: model.version }) : api.post('/models', data)),
+    submit: (data) => (model ? api.patch(`/models/${model.id}`, { ...diff(values, data), version: model.version })
+      : saveWithAttachments('CAPABILITY_MODEL', data, (d) => api.post('/models', d))),
     onSaved,
   });
 }
@@ -213,7 +255,7 @@ export function openSpecsForm(model, onSaved) {
 }
 
 export function openRequirementForm(req, onSaved) {
-  const spec = [
+  const spec = withAttachments([
     { key: 'code', label: t('fields.code'), required: true, max: 20, readonly: Boolean(req), dir: 'ltr' },
     { key: 'priority', label: t('fields.priority'), type: 'select', required: true, options: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((p) => ({ value: p, label: t(`priority.${p}`) })) },
     { key: 'nameEn', label: t('fields.nameEn'), required: true, max: 200, dir: 'ltr' },
@@ -224,13 +266,14 @@ export function openRequirementForm(req, onSaved) {
     { key: 'targetDate', label: t('fields.targetDate'), type: 'date' },
     { key: 'modelIds', label: t('fields.models'), type: 'checks', span: true, options: lookupList('models').filter((m) => !m.archived).map((m) => ({ value: m.id, label: `${m.code} · ${name(m)}` })) },
     { key: 'notes', label: t('fields.notes'), type: 'textarea', span: true },
-  ];
+  ], !req);
   const values = req ? { code: req.code, priority: req.priority, nameEn: req.nameEn, nameAr: req.nameAr, departmentId: req.department && req.department.id,
     categoryId: req.category && req.category.id, requiredQty: req.required, targetDate: req.targetDate, modelIds: (req.models || []).map((m) => m.id), notes: req.notes }
     : { priority: 'MEDIUM', modelIds: [] };
   formDialog({
     title: req ? t('requirement.editTitle', { code: req.code }) : t('requirement.newTitle'), spec, values, withReason: Boolean(req),
-    submit: (data) => (req ? api.patch(`/requirements/${req.id}`, { ...diff(values, data), version: req.version }) : api.post('/requirements', data)),
+    submit: (data) => (req ? api.patch(`/requirements/${req.id}`, { ...diff(values, data), version: req.version })
+      : saveWithAttachments('CAPABILITY_REQUIREMENT', data, (d) => api.post('/requirements', d))),
     onSaved,
   });
 }

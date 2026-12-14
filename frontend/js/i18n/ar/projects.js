@@ -20,7 +20,7 @@ export default {
       nextActionEn: 'الإجراء التالي (إنجليزي)', nextActionAr: 'الإجراء التالي (عربي)' },
     relations: { CREATE: 'قدرة جديدة', UPGRADE: 'ترقية', REPLACE: 'استبدال' },
     tabs: { overview: 'نظرة عامة', milestones: 'المراحل', gantt: 'جانت', risks: 'المخاطر', issues: 'المشكلات',
-      capabilities: 'القدرات المرتبطة', activity: 'النشاط' },
+      capabilities: 'القدرات المرتبطة', documents: 'المستندات', activity: 'النشاط' },
     health: { title: 'سلامة المشروع', overall: 'السلامة العامة', reason: 'السبب',
       basis: 'تُحتسب مؤشرات الجدول الزمني والميزانية والمخاطر من السجلات؛ ويسجل مدير المشروع مؤشري النطاق والمشتريات مع سببهما.',
       dims: { SCHEDULE: 'الجدول الزمني', BUDGET: 'الميزانية', SCOPE: 'النطاق', TESTING: 'الاختبار', RISKS: 'المخاطر', PROCUREMENT: 'المشتريات' },

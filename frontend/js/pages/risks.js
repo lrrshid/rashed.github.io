@@ -6,6 +6,7 @@ import { name, t } from '../labels.js';
 import { formatCount, formatDate } from '../lib/format.js';
 import { barRows, card, dataTable, errorBox, kpiTile, loadingBox, statusBadge } from '../components/ui.js';
 import { openRiskForm } from './project-forms.js';
+import { documentsButton } from './record-documents.js';
 
 const LEVEL_COLORS = { CRITICAL: 'red', HIGH: 'orange', MEDIUM: 'amber', LOW: 'grey' };
 
@@ -22,6 +23,7 @@ export function riskColumns({ withProject = true, onEdit } = {}) {
     { key: 'mitigation', label: t('risks.fields.mitigation'), render: (r) => name(r, 'mitigation') },
     { key: 'due', label: t('risks.fields.due'), render: (r) => h('span', { class: r.mitigationOverdue ? 'badge c-red no-dot' : '', text: formatDate(r.mitigationDueDate) }) },
     { key: 'status', label: t('fields.status'), render: (r) => statusBadge('RISK', r.status) },
+    { key: 'docs', label: t('attachments.files'), render: (r) => documentsButton({ entityType: 'RISK', entityId: r.id, code: r.code }) },
     onEdit ? { key: 'edit', label: '', render: (r) => h('button', { type: 'button', class: 'btn btn-sm', 'aria-label': t('common.edit'), onclick: () => onEdit(r) }, icon('edit')) } : null,
   ].filter(Boolean);
 }

@@ -140,9 +140,13 @@ def test_the_schema_script_gives_tracking_to_the_roles_that_administer(tmp_path)
     """db/sqlite/V009 on a database of before: a role holding admin is given tracking.view, another is not."""
     before = tmp_path / "before"
     before.mkdir()
+    upto = tmp_path / "upto9"   # later scripts are tested on their own
+    upto.mkdir()
     for script in SQLITE_MIGRATIONS_DIR.glob("V*.sql"):
         if int(script.name[1:4]) < 9:
             shutil.copy(script, before / script.name)
+        if int(script.name[1:4]) <= 9:
+            shutil.copy(script, upto / script.name)
     path = tmp_path / "old.db"
     engine = create_engine(f"sqlite:///{path.as_posix()}")
     migrate_sqlite(engine, before)
@@ -154,7 +158,7 @@ def test_the_schema_script_gives_tracking_to_the_roles_that_administer(tmp_path)
         ids = dict(conn.execute("SELECT code, id FROM APP_ROLE"))
         conn.executemany("INSERT INTO ROLE_PERMISSION (role_id, permission, created_at) VALUES (?, ?, ?)",
                          [(ids["CHIEF"], "view", stamp), (ids["CHIEF"], "admin", stamp), (ids["CLERK"], "view", stamp)])
-    assert migrate_sqlite(engine, SQLITE_MIGRATIONS_DIR) == ["V009__action_log.sql"]
+    assert migrate_sqlite(engine, upto) == ["V009__action_log.sql"]
     engine.dispose()
     with sqlite3.connect(path) as conn:
         perms = {(code, p) for code, p in conn.execute(

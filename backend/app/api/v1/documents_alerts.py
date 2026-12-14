@@ -96,6 +96,30 @@ def upload_version(document_id: int):
     return created(result, f"/api/v1/documents/{document_id}")
 
 
+class DocumentDelete(ApiModel):
+    version: Version | None = None
+    reason: Reason = None
+
+
+@bp.delete("/documents/<int:document_id>")
+def delete_document(document_id: int):
+    """Delete the whole document with its files: hidden for good, kept for the audit history."""
+    data = DocumentDelete.model_validate(body())
+    document_service.delete_document(user(), document_id, data.version, data.reason)
+    return "", 204
+
+
+class VersionDelete(ApiModel):
+    reason: Reason = None
+
+
+@bp.delete("/documents/<int:document_id>/versions/<int:version_no>")
+def delete_document_version(document_id: int, version_no: int):
+    """Delete an old file of the document (not the current one): hidden for good, kept for the audit history."""
+    data = VersionDelete.model_validate(body())
+    return jsonify(document_service.delete_version(user(), document_id, version_no, data.reason))
+
+
 @bp.post("/attachments")
 def attach_scan():
     """multipart/form-data: entityType, entityId, docType, file, note. A scan in a record's slot (document_service.SLOTS):
@@ -116,6 +140,32 @@ def attach_scan():
     data = upload.read(document_service.MAX_BYTES + 1)
     note = (request.form.get("note") or "").strip() or None
     result = document_service.attach(user(), entity_type, int(raw_id), doc_type, upload.filename or "file", data, note)
+    return created(result, f"/api/v1/documents/{result['id']}")
+
+
+@bp.post("/documents/upload")
+def upload_document():
+    """multipart/form-data: entityType, entityId, docType, file, and optionally titleEn, titleAr, note. A new document of
+    a record together with its first file (the attachments of an add form, + Document on a Documents tab)."""
+    request.max_content_length = UPLOAD_LIMIT
+    if request.content_length is not None and request.content_length > UPLOAD_LIMIT:
+        raise PayloadTooLarge("Files are limited to 20 MB.")
+    entity_type = (request.form.get("entityType") or "").strip().upper()
+    doc_type = (request.form.get("docType") or "").strip().upper()
+    raw_id = (request.form.get("entityId") or "").strip()
+    if entity_type not in DOC_ENTITIES:
+        raise ValidationFailed.field("entityType", "Documents cannot be attached to that kind of record.")
+    if not raw_id.isdigit() or not 1 <= int(raw_id) <= 9223372036854775807:
+        raise ValidationFailed.field("entityId", "Must be a record id.")
+    upload = request.files.get("file")
+    if upload is None:
+        raise ValidationFailed.field("file", "Choose a file.")
+    data = upload.read(document_service.MAX_BYTES + 1)
+    form = {k: (request.form.get(k) or "").strip() or None for k in ("titleEn", "titleAr", "note")}
+    if form["note"] is not None and len(form["note"]) > 500:
+        raise ValidationFailed.field("note", "Must be at most 500 characters.")
+    result = document_service.add_with_file(user(), entity_type, int(raw_id), doc_type, upload.filename or "file", data,
+                                            form["titleEn"], form["titleAr"], form["note"])
     return created(result, f"/api/v1/documents/{result['id']}")
 
 

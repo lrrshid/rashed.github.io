@@ -50,6 +50,11 @@ export function can(permission) {
 }
 // The real role may administer (the preview never may).
 export function isAdmin() { return can('admin') && !state.viewAs; }
+// Edit the interface texts: the System administrator role only, never in a role preview (auth.can_edit_texts).
+// The System administrator role itself (not the other roles holding `admin`), never in a role preview: the interface
+// texts and the units' names (security/auth.py is_system_admin decides on the server).
+export function isSystemAdmin() { const u = user(); return Boolean(u && u.role === 'SYS_ADMIN') && !state.viewAs; }
+export function canEditTexts() { return isSystemAdmin(); }
 // User tracking (tracking.view): the real role only, never in a role preview.
 export function canTrack() { return can('tracking.view') && !state.viewAs; }
 // Adding a record of a kind (edit.assets...). The server checks again (security/auth.py require_edit).

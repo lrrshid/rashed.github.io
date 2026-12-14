@@ -17,6 +17,14 @@ The app runs on SQLite (`APP_PROFILE=demo`) with the brochure-shaped demo data, 
 | `V007__settings_connections.sql` | `V009__settings_connections.sql` | Settings > connections: the directory and database connections, their revisions and tests, trusted certificates, approved destinations, the sign-in method (`docs/SETTINGS.md`) |
 | `V008__role_levels_and_change.sql` | `V010__role_levels_and_change.sql` | the level of each role in the organisation's structure (`app_role.tier`) and the permission `records.change` (changing and archiving, apart from adding); every role holding an `edit.*` permission is given it, so existing roles keep working (no new table, no new grant) |
 | `V009__action_log.sql` | `V011__action_log.sql` | user tracking: `action_log` (every action of every person, carried out or refused; append-only, with its trigger) and the permission `tracking.view`, given to every role holding `admin`; runtime grant `SELECT, INSERT ON action_log` |
+| `V010__ui_texts.sql` | `V012__ui_texts.sql` | interface texts edited on the website by a system administrator (`ui_text`: one row per changed label and language; archived = the built-in text again); runtime grant `SELECT, INSERT, UPDATE ON ui_text` |
+| `V011__library_entries.sql` | `V013__library_entries.sql` | Studies, Acquisition (plan, mechanism) and Concept of use: `library_entry` (a Word/Excel file of the library or a written note, optional reference number, optional capability), the document kinds `STUDY` and `ACQ_MECHANISM` (SQLite rebuilds `document`); the culture library's user guides and acquisition plans become entries of their new pages; runtime grant `SELECT, INSERT, UPDATE ON library_entry` |
+| `V012__library_entry_delete.sql` | `V014__library_entry_delete.sql` | deleting a library entry: `library_entry.deleted_at` / `deleted_by` (hidden for good from every list, the row kept for the audit history; no new table, no new grant) |
+| `V013__document_version_deletion.sql` | `V015__document_version_deletion.sql` | deleting an old file of a document: `document_version_deletion` (one append-only row per deleted version, with its trigger; `document_version` itself stays append-only); runtime grant `SELECT, INSERT ON document_version_deletion` |
+| `V014__document_delete.sql` | `V016__document_delete.sql` | deleting a whole document: `document.deleted_at` / `deleted_by` (archived and marked deleted, hidden for good, the row and files kept for the audit history; no new table, no new grant) |
+| `V015__document_more_records.sql` | `V017__document_more_records.sql` | attachments in every add form: documents may also belong to a milestone, risk, issue or development opportunity (`ck_document_entity` widened; SQLite rebuilds `DOCUMENT` with the same columns and rows; no new table, no new grant) |
+| `V016__unit_abilities.sql` | `V018__unit_abilities.sql` | Unit abilities: `capability_unit` (the 16 units, inserted when the schema already has a user, else by `flask setup-database`), `unit_key_model`, `unit_budget_line`, `unit_capability`, `unit_daily_log`; `document` takes the kinds `UNIT_KEY_MODELS`, `UNIT_BUDGET` and the record kind `CAPABILITY_UNIT`; runtime grants `SELECT, INSERT, UPDATE` on the five tables |
+| `V017__unit_capability_sheet.sql` | `V019__unit_capability_sheet.sql` | A unit capability's acquisition plan (the owner's three-phase table: 25 columns added to `unit_capability`, one per `ALTER TABLE`) and the capability list `capability_list_item` (the 11 capabilities, inserted when the schema already has a user, else by `flask setup-database`); `document` takes the kinds `UCAP_*` (the plan's attachment cells and pictures) and the record kind `UNIT_CAPABILITY`; runtime grant `SELECT, INSERT, UPDATE` on `capability_list_item` |
 
 Rule: a schema change is a **new numbered script in both folders** (never edit an applied script), plus its runtime
 grant line in `db/oracle/runtime-grants.sql` (section 3).
@@ -44,6 +52,14 @@ SQL> @db/oracle/V008__golden_samples_attachments.sql
 SQL> @db/oracle/V009__settings_connections.sql
 SQL> @db/oracle/V010__role_levels_and_change.sql
 SQL> @db/oracle/V011__action_log.sql
+SQL> @db/oracle/V012__ui_texts.sql
+SQL> @db/oracle/V013__library_entries.sql
+SQL> @db/oracle/V014__library_entry_delete.sql
+SQL> @db/oracle/V015__document_version_deletion.sql
+SQL> @db/oracle/V016__document_delete.sql
+SQL> @db/oracle/V017__document_more_records.sql
+SQL> @db/oracle/V018__unit_abilities.sql
+SQL> @db/oracle/V019__unit_capability_sheet.sql
 ```
 
 Oracle has no `SCHEMA_VERSION` table: record which `V…` scripts were applied in the DBA's change log. At start-up

@@ -24,7 +24,7 @@ const EN = {
     notSet: 'Not set', allDepartments: 'All departments', today: 'Today', unknown: 'Unknown',
   },
   nav: {
-    home: 'Home', dashboard: 'Executive dashboard', analytics: 'Dashboard analytics', capabilities: 'Capabilities',
+    home: 'Home', dashboard: 'Executive dashboard', analytics: 'Dashboard analytics', units: 'Unit abilities', capabilities: 'Capabilities',
     allCapabilities: 'All capabilities', completion: 'Capability completion', gaps: 'Capability gap analysis',
     aiCapabilities: 'AI capabilities', development: 'Development potential', projects: 'Projects',
     allProjects: 'All projects', activeProjects: 'Active projects', delayedProjects: 'Delayed projects',
@@ -34,6 +34,7 @@ const EN = {
     culture: 'Culture', references: 'References', userGuide: 'User guide', acquisitionPlan: 'Acquisition plan',
     goldenSamples: 'Golden-sample trials status', maintenanceGroup: 'Maintenance',
     capabilityMaintenance: 'Capability maintenance', tracking: 'User tracking',
+    studies: 'Studies', acquisition: 'Acquisition', acquisitionMechanism: 'Acquisition mechanism', conceptOfUse: 'Concept of use',
     footer: 'Unmanned systems capability command. Classification: to be set later.',
   },
   top: {
@@ -82,9 +83,9 @@ const EN = {
     addRequirement: 'Requirement', categoryTitle: '{code} — {name}', assetsCount: '{n} assets',
   },
   asset: { tabs: { overview: 'Overview', acquisition: 'Acquisition', readiness: 'Readiness', history: 'Status history', tests: 'Tests', maintenance: 'Maintenance',
-    projects: 'Projects', activity: 'Activity' }, newTitle: 'New asset', editTitle: 'Edit asset {code}' },
+    projects: 'Projects', documents: 'Documents', activity: 'Activity' }, newTitle: 'New asset', editTitle: 'Edit asset {code}' },
   model: { tabs: { assets: 'Assets', specs: 'Technical capabilities', ai: 'AI capability', projects: 'Projects', requirements: 'Requirements',
-    activity: 'Activity' }, newTitle: 'New capability model', editTitle: 'Edit model {code}', specsEdit: 'Edit technical capabilities',
+    documents: 'Documents', activity: 'Activity' }, newTitle: 'New capability model', editTitle: 'Edit model {code}', specsEdit: 'Edit technical capabilities',
     sections: { PERFORMANCE: 'Performance', SENSORS: 'Sensors and payloads', COMMUNICATIONS: 'Communications, navigation and autonomy',
       ENVIRONMENT: 'Environment and operation', OTHER: 'Other' } },
   requirement: { newTitle: 'New capability requirement', editTitle: 'Edit requirement {code}' },
@@ -114,6 +115,7 @@ const EN = {
     total: 'Total', readyAssets: 'Ready assets', notReadyAssets: 'Not ready / maintenance',
   },
   history: { CREATE: 'Created', UPDATE: 'Changed', ARCHIVE: 'Archived', RESTORE: 'Restored', UPLOAD: 'New version uploaded',
+    DELETE: 'Deleted', DELETE_VERSION: 'Old file deleted',
     SIGN_IN: 'Signed in', SIGN_OUT: 'Signed out', by: 'by {name}',
     empty: 'No changes recorded yet.', field: '{field}: {from} → {to}' },
   dateField: { placeholder: 'dd/mm/yyyy', invalid: 'Enter the date as dd/mm/yyyy.', choose: 'Choose date',
@@ -147,10 +149,55 @@ function lookup(dict, path) {
   return node;
 }
 
+// Texts a system administrator changed on the website (GET /ui-texts, components/text-editor.js), for the interface
+// language: label key -> text shown instead of the built-in one. Loaded at boot, before anything is drawn.
+let OVERRIDES = {};
+export function setTextOverrides(texts) { OVERRIDES = texts && typeof texts === 'object' ? { ...texts } : {}; }
+export function textOverride(path) { return Object.prototype.hasOwnProperty.call(OVERRIDES, path) ? OVERRIDES[path] : undefined; }
+
+// A group of labels asked for at once (t('settings.roles.permissions')): a copy with the changed texts laid over it.
+// Keys are joined with dots the same way flattenLabels() names them, so a key that itself has a dot
+// ('tracking.view') is found too.
+function overlay(node, path) {
+  const prefix = `${path}.`;
+  if (!Object.keys(OVERRIDES).some((k) => k.startsWith(prefix))) return node;
+  const out = Array.isArray(node) ? [] : {};
+  for (const [k, v] of Object.entries(node)) {
+    const p = `${path}.${k}`;
+    if (typeof v === 'string') out[k] = textOverride(p) ?? v;
+    else if (v && typeof v === 'object') out[k] = overlay(v, p);
+    else out[k] = v;
+  }
+  return out;
+}
+
+// Every label of a language as a Map key -> built-in text, for the text editor: English, or Arabic laid over English
+// (as t() shows it). null for Arabic while the interface is in English (the Arabic strings are not loaded).
+export function labelIndex(lang = language()) {
+  if (lang === 'ar' && !AR) return null;
+  const out = new Map();
+  const walk = (node, path) => {
+    for (const [k, v] of Object.entries(node || {})) {
+      const p = path ? `${path}.${k}` : k;
+      if (typeof v === 'string') out.set(p, v);
+      else if (v && typeof v === 'object') walk(v, p);
+    }
+  };
+  walk(EN, '');
+  if (lang === 'ar') walk(AR, '');
+  return out;
+}
+
+// The labels this page has asked for since it was loaded: the text editor offers them first when one text matches
+// several labels.
+const USED = new Set();
+export function usedLabel(path) { return USED.has(path); }
+
 export function t(path, vars) {
-  let text = (AR && lookup(AR, path)) ?? lookup(EN, path);
+  USED.add(path);
+  let text = textOverride(path) ?? (AR && lookup(AR, path)) ?? lookup(EN, path);
   if (text === undefined) return path;
-  if (typeof text !== 'string') return text;
+  if (typeof text !== 'string') return text && typeof text === 'object' ? overlay(text, path) : text;
   if (vars) text = text.replace(/\{(\w+)\}/g, (_, k) => (vars[k] === undefined ? `{${k}}` : String(vars[k])));
   return text;
 }

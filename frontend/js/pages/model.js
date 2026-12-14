@@ -10,6 +10,7 @@ import { card, categoryGlyph, dataTable, dl, errorBox, historyList, kpiTile, loa
 import { openModelForm, openSpecsForm } from './forms.js';
 import { fieldLabel } from './field-labels.js';
 import { requirementTable } from './registry.js';
+import { documentsPanel } from './record-documents.js';
 
 export async function render(container, ctx) {
   let tab = ctx.query.tab || 'assets';
@@ -38,7 +39,7 @@ export async function render(container, ctx) {
     const kpis = h('div', { class: 'kpis' },
       kpiTile({ label: t('fields.assets'), value: formatCount(model.assetCounts.total) }),
       ...statuses('ASSET').filter((s) => counts[s.code]).map((s) => kpiTile({ label: name(s), value: formatCount(counts[s.code]) })));
-    const tabBar = tabs(['assets', 'specs', 'ai', 'requirements', 'activity'].map((k) => ({ key: k, label: t(`model.tabs.${k}`) })), tab, (k) => { tab = k; ctx.setQuery({ tab: k }); load(); });
+    const tabBar = tabs(['assets', 'specs', 'ai', 'requirements', 'documents', 'activity'].map((k) => ({ key: k, label: t(`model.tabs.${k}`) })), tab, (k) => { tab = k; ctx.setQuery({ tab: k }); load(); });
     const body = h('div', { class: 'stack' });
     replace(container, header, h('div', { class: 'section-label' }), kpis, h('div', { class: 'section-label' }), tabBar, body);
 
@@ -58,6 +59,8 @@ export async function render(container, ctx) {
     } else if (tab === 'requirements') {
       const data = await api.get('/requirements');
       body.append(requirementTable(data.items.filter((r) => model.requirementIds.includes(r.id))));
+    } else if (tab === 'documents') {
+      body.append(card(t('model.tabs.documents'), documentsPanel({ entityType: 'CAPABILITY_MODEL', entityId: model.id, code: model.code })));
     } else {
       const data = await api.get(`/history/CAPABILITY_MODEL/${model.id}`);
       body.append(card(t('model.tabs.activity'), historyList(data.items, fieldLabel)));

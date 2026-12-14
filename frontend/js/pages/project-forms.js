@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { lookupList, statuses } from '../lib/state.js';
 import { name, t } from '../labels.js';
 import { listOptions } from '../components/ui.js';
-import { diff, formDialog } from './forms.js';
+import { diff, formDialog, saveWithAttachments, withAttachments } from './forms.js';
 
 const statusOptions = (domain) => statuses(domain).filter((s) => !s.archived).map((s) => ({ value: s.code, label: name(s) }));
 
@@ -11,7 +11,7 @@ export async function openProjectForm(project, onSaved) {
   const types = lookupList('projectTypes');
   const stages = types.flatMap((ty) => ty.stages.map((s) => ({ value: s.id, label: `${name(ty)} · ${s.sortOrder}. ${name(s)}` })));
   const codes = project ? null : await api.get('/projects/next-code');
-  const spec = [
+  const spec = withAttachments([
     { key: 'code', label: t('projects.fields.code'), required: true, max: 20, readonly: Boolean(project), dir: 'ltr' },
     { key: 'statusCode', label: t('projects.fields.status'), type: 'select', required: true, options: statusOptions('PROJECT') },
     { key: 'nameEn', label: t('projects.fields.nameEn'), required: true, max: 200, dir: 'ltr' },
@@ -33,7 +33,7 @@ export async function openProjectForm(project, onSaved) {
     { key: 'actualEndDate', label: t('projects.fields.actual'), type: 'date' },
     { key: 'nextActionEn', label: t('projects.fields.nextActionEn'), type: 'textarea', dir: 'ltr', max: 2000 },
     { key: 'nextActionAr', label: t('projects.fields.nextActionAr'), type: 'textarea', dir: 'rtl', max: 2000 },
-  ];
+  ], !project);
   const values = project ? {
     code: project.code, statusCode: project.status, nameEn: project.nameEn, nameAr: project.nameAr,
     projectTypeId: project.type && project.type.id, stageId: project.stage && project.stage.id,
@@ -45,7 +45,8 @@ export async function openProjectForm(project, onSaved) {
   } : { code: codes.project, statusCode: 'PROPOSED', progressPct: 0 };
   formDialog({
     title: project ? t('projects.editTitle', { code: project.code }) : t('projects.newTitle'), spec, values, withReason: Boolean(project),
-    submit: (data) => (project ? api.patch(`/projects/${project.id}`, { ...diff(values, data), version: project.version }) : api.post('/projects', data)),
+    submit: (data) => (project ? api.patch(`/projects/${project.id}`, { ...diff(values, data), version: project.version })
+      : saveWithAttachments('PROJECT', data, (d) => api.post('/projects', d))),
     onSaved,
   });
 }
@@ -70,7 +71,7 @@ function projectOptions(projects) {
 }
 
 export function openMilestoneForm(milestone, { projects, projectId, stages = [] }, onSaved) {
-  const spec = [
+  const spec = withAttachments([
     milestone ? null : { key: 'projectId', label: t('milestones.fields.name'), type: 'select', required: true, options: projectOptions(projects) },
     { key: 'nameEn', label: t('projects.fields.nameEn'), required: true, max: 200, dir: 'ltr' },
     { key: 'nameAr', label: t('projects.fields.nameAr'), required: true, max: 200, dir: 'rtl' },
@@ -83,7 +84,7 @@ export function openMilestoneForm(milestone, { projects, projectId, stages = [] 
     { key: 'progressPct', label: t('milestones.fields.progress'), type: 'number', step: 1 },
     { key: 'isMajor', label: t('milestones.fields.major'), type: 'bool' },
     stages.length ? { key: 'stageId', label: t('milestones.fields.stage'), type: 'select', options: stages.map((s) => ({ value: s.id, label: name(s) })) } : null,
-  ].filter(Boolean);
+  ].filter(Boolean), !milestone);
   const values = milestone ? { nameEn: milestone.nameEn, nameAr: milestone.nameAr, statusCode: milestone.status, ownerName: milestone.ownerName,
     plannedStartDate: milestone.plannedStartDate, plannedEndDate: milestone.plannedEndDate, forecastEndDate: milestone.forecastEndDate,
     actualEndDate: milestone.actualEndDate, progressPct: milestone.progressPct, isMajor: milestone.major, stageId: milestone.stage && milestone.stage.id }
@@ -91,7 +92,7 @@ export function openMilestoneForm(milestone, { projects, projectId, stages = [] 
   formDialog({
     title: milestone ? t('milestones.editTitle') : t('milestones.newTitle'), spec, values, withReason: Boolean(milestone),
     submit: (data) => (milestone ? api.patch(`/milestones/${milestone.id}`, { ...diff(values, data), version: milestone.version })
-      : api.post('/milestones', { ...data, isMajor: Boolean(data.isMajor) })),
+      : saveWithAttachments('MILESTONE', data, (d) => api.post('/milestones', { ...d, isMajor: Boolean(d.isMajor) }))),
     onSaved,
   });
 }
@@ -99,7 +100,7 @@ export function openMilestoneForm(milestone, { projects, projectId, stages = [] 
 export async function openRiskForm(risk, { projects, projectId }, onSaved) {
   const codes = risk ? null : await api.get('/projects/next-code');
   const scores = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) }));
-  const spec = [
+  const spec = withAttachments([
     { key: 'code', label: t('risks.fields.code'), required: true, readonly: Boolean(risk), dir: 'ltr' },
     risk ? null : { key: 'projectId', label: t('risks.fields.project'), type: 'select', required: true, options: projectOptions(projects) },
     { key: 'titleEn', label: t('risks.fields.titleEn'), type: 'textarea', required: true, dir: 'ltr', max: 500, span: true },
@@ -112,7 +113,7 @@ export async function openRiskForm(risk, { projects, projectId }, onSaved) {
     { key: 'mitigationDueDate', label: t('risks.fields.due'), type: 'date' },
     { key: 'mitigationEn', label: t('risks.fields.mitigationEn'), type: 'textarea', dir: 'ltr', max: 2000 },
     { key: 'mitigationAr', label: t('risks.fields.mitigationAr'), type: 'textarea', dir: 'rtl', max: 2000 },
-  ].filter(Boolean);
+  ].filter(Boolean), !risk);
   const values = risk ? { code: risk.code, titleEn: risk.titleEn, titleAr: risk.titleAr, category: risk.category,
     probability: String(risk.probability), impact: String(risk.impact), statusCode: risk.status, ownerName: risk.ownerName,
     mitigationDueDate: risk.mitigationDueDate, mitigationEn: risk.mitigationEn, mitigationAr: risk.mitigationAr }
@@ -120,14 +121,14 @@ export async function openRiskForm(risk, { projects, projectId }, onSaved) {
   const toNumbers = (data) => ({ ...data, ...(data.probability ? { probability: Number(data.probability) } : {}), ...(data.impact ? { impact: Number(data.impact) } : {}) });
   formDialog({
     title: risk ? t('risks.editTitle', { code: risk.code }) : t('risks.newTitle'), spec, values, withReason: Boolean(risk),
-    submit: (data) => (risk ? api.patch(`/risks/${risk.id}`, { ...toNumbers(diff(values, data)), version: risk.version }) : api.post('/risks', toNumbers(data))),
+    submit: (data) => (risk ? api.patch(`/risks/${risk.id}`, { ...toNumbers(diff(values, data)), version: risk.version }) : saveWithAttachments('RISK', data, (d) => api.post('/risks', toNumbers(d)))),
     onSaved,
   });
 }
 
 export async function openIssueForm(issue, { projects, projectId }, onSaved) {
   const codes = issue ? null : await api.get('/projects/next-code');
-  const spec = [
+  const spec = withAttachments([
     { key: 'code', label: t('issues.fields.code'), required: true, readonly: Boolean(issue), dir: 'ltr' },
     issue ? null : { key: 'projectId', label: t('issues.fields.project'), type: 'select', required: true, options: projectOptions(projects) },
     { key: 'titleEn', label: t('issues.fields.titleEn'), type: 'textarea', required: true, dir: 'ltr', max: 500, span: true },
@@ -140,7 +141,7 @@ export async function openIssueForm(issue, { projects, projectId }, onSaved) {
     { key: 'isEscalated', label: t('issues.fields.escalated'), type: 'bool' },
     { key: 'resolutionEn', label: t('issues.fields.resolutionEn'), type: 'textarea', dir: 'ltr', max: 2000 },
     { key: 'resolutionAr', label: t('issues.fields.resolutionAr'), type: 'textarea', dir: 'rtl', max: 2000 },
-  ].filter(Boolean);
+  ].filter(Boolean), !issue);
   const values = issue ? { code: issue.code, titleEn: issue.titleEn, titleAr: issue.titleAr, severity: issue.severity, statusCode: issue.status,
     ownerName: issue.ownerName, raisedDate: issue.raisedDate, targetDate: issue.targetDate, isEscalated: issue.escalated,
     resolutionEn: issue.resolutionEn, resolutionAr: issue.resolutionAr }
@@ -148,7 +149,7 @@ export async function openIssueForm(issue, { projects, projectId }, onSaved) {
   formDialog({
     title: issue ? t('issues.editTitle', { code: issue.code }) : t('issues.newTitle'), spec, values, withReason: Boolean(issue),
     submit: (data) => (issue ? api.patch(`/issues/${issue.id}`, { ...diff(values, data), version: issue.version })
-      : api.post('/issues', { ...data, isEscalated: Boolean(data.isEscalated) })),
+      : saveWithAttachments('ISSUE', data, (d) => api.post('/issues', { ...d, isEscalated: Boolean(d.isEscalated) }))),
     onSaved,
   });
 }

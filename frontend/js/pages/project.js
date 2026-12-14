@@ -11,6 +11,7 @@ import { openHealthNoteForm, openIssueForm, openMilestoneForm, openProjectForm, 
 import { issueColumns } from './issues.js';
 import { milestoneColumns } from './milestones.js';
 import { riskColumns } from './risks.js';
+import { documentsPanel } from './record-documents.js';
 
 const DIMS = ['SCHEDULE', 'BUDGET', 'SCOPE', 'TESTING', 'RISKS', 'PROCUREMENT'];
 
@@ -47,7 +48,7 @@ export async function render(container, ctx) {
         stat(t('projects.fields.committed'), formatMoney(p.committed))),
       p.nextActionEn || p.nextActionAr ? h('div', { class: 'notice', style: 'margin-top:10px' }, h('strong', { text: `${t('projects.fields.nextAction')}: ` }), name(p, 'nextAction')) : null);
 
-    const tabBar = tabs(['overview', 'milestones', 'gantt', 'risks', 'issues', 'capabilities', 'activity'].map((k) => ({ key: k, label: t(`projects.tabs.${k}`) })), tab,
+    const tabBar = tabs(['overview', 'milestones', 'gantt', 'risks', 'issues', 'capabilities', 'documents', 'activity'].map((k) => ({ key: k, label: t(`projects.tabs.${k}`) })), tab,
       (k) => { tab = k; ctx.setQuery({ tab: k }); load(); });
     const body = h('div', { class: 'stack' });
     replace(container, header, h('div', { class: 'section-label' }), tabBar, body);
@@ -100,6 +101,8 @@ export async function render(container, ctx) {
           { key: 'm', label: t('fields.model'), render: (x) => h('a', { href: `/models/${x.model.id}`, text: `${x.model.code} · ${name(x.model)}` }) },
           { key: 'rel', label: t('projects.fields.relation'), render: (x) => t(`projects.relations.${x.relation}`) },
         ], p.models))));
+    } else if (tab === 'documents') {
+      body.append(card(t('projects.tabs.documents'), documentsPanel({ entityType: 'PROJECT', entityId: p.id, code: p.code })));
     } else {
       const data = await api.get(`/history/PROJECT/${p.id}`);
       body.append(card(t('projects.tabs.activity'), historyList(data.items)));

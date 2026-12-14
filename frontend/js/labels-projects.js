@@ -21,7 +21,7 @@ export default {
       nextActionEn: 'Next action (English)', nextActionAr: 'Next action (Arabic)' },
     relations: { CREATE: 'New capability', UPGRADE: 'Upgrade', REPLACE: 'Replacement' },
     tabs: { overview: 'Overview', milestones: 'Milestones', gantt: 'Gantt', risks: 'Risks', issues: 'Issues',
-      capabilities: 'Linked capabilities', activity: 'Activity' },
+      capabilities: 'Linked capabilities', documents: 'Documents', activity: 'Activity' },
     health: { title: 'Project health', overall: 'Overall health', reason: 'Reason', basis: 'Schedule, budget and risks are calculated from the records; scope and procurement are recorded by the project manager with their reason.',
       dims: { SCHEDULE: 'Schedule', BUDGET: 'Budget', SCOPE: 'Scope', TESTING: 'Testing', RISKS: 'Risks', PROCUREMENT: 'Procurement' },
       editNote: 'Record {dim}' },

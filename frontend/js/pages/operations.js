@@ -9,7 +9,8 @@ import { barRows, card, colorOf, dataTable, errorBox, kpiTile, legend, listOptio
   refName, statusBadge } from '../components/ui.js';
 import { attachAll, canAttach, checkFiles, slotMark, slotRow } from '../components/attachments.js';
 import { openModal } from '../components/modal.js';
-import { diff, formDialog } from './forms.js';
+import { diff, formDialog, saveWithAttachments, withAttachments } from './forms.js';
+import { documentsButton } from './record-documents.js';
 
 const statusOptions = (domain) => statuses(domain).filter((s) => !s.archived).map((s) => ({ value: s.code, label: name(s) }));
 const head = (title, sub, actions) => h('div', { class: 'page-head' }, h('div', {}, h('h1', { tabindex: '-1', text: title }),
@@ -79,6 +80,10 @@ async function testing(container, ctx) {
         { key: 'project', label: t('testing.fields.project'), render: (e) => (e.project ? h('a', { href: `/projects/${e.project.id}`, class: 'mono', text: e.project.code }) : null) },
         { key: 'status', label: t('fields.status'), render: (e) => statusBadge('TEST', e.status) },
         { key: 'score', label: t('testing.fields.score'), num: true, render: (e) => (e.score === null ? null : String(e.score)) },
+        // The two scans (capability deed, live demonstration report): an attached one opens its document window.
+        { key: 'scans', label: t('testing.fields.attachments'), render: (e) => h('div', { class: 'slot-marks' }, TEST_SLOTS.map((slot) =>
+          h('div', {}, h('span', { class: 'muted small', text: t(`testing.slots.${slot}`) }),
+            slotMark(e.attachments && e.attachments[slot], t(`testing.slots.${slot}`), load)))) },
         changeable ? { key: 'edit', label: '', render: (e) => editBtn(() => testForm(e, load)) } : null,
       ].filter(Boolean), d.items));
   }
@@ -266,7 +271,7 @@ async function capabilityMaintenance(container, ctx) {
         { key: 'start', label: t('capMaint.fields.entered'), render: (m) => formatDate(m.startDate) },
         { key: 'reason', label: t('capMaint.fields.reason'), render: (m) => (m.entryReasonAr || m.entryReasonEn
           ? h('div', { class: 'reason-text', text: name(m, 'entryReason') }) : h('span', { class: 'muted small', text: t('capMaint.noReason') })) },
-        { key: 'inv', label: t('capMaint.slots.INVESTIGATION'), render: (m) => slotMark(m.attachments && m.attachments.INVESTIGATION, t('capMaint.slots.INVESTIGATION')) },
+        { key: 'inv', label: t('capMaint.slots.INVESTIGATION'), render: (m) => slotMark(m.attachments && m.attachments.INVESTIGATION, t('capMaint.slots.INVESTIGATION'), load) },
         { key: 'open', label: '', render: (m) => h('div', { class: 'row-actions' },
           h('button', { type: 'button', class: 'btn btn-sm', onclick: () => showOrder(m, load) }, icon('file'), t('capMaint.details')),
           changeable ? h('button', { type: 'button', class: 'btn btn-sm', 'aria-label': t('capMaint.editReason'), onclick: () => reasonForm(m, load) }, icon('edit')) : null) },
@@ -394,6 +399,7 @@ function developmentTable(items, onEdit) {
     { key: 'months', label: t('development.fields.months'), num: true, render: (o) => (o.durationMonths === null ? null : String(o.durationMonths)) },
     { key: 'priority', label: t('development.fields.priority'), render: (o) => priorityBadge(o.priority) },
     { key: 'project', label: t('development.fields.project'), render: (o) => (o.project ? h('a', { href: `/projects/${o.project.id}`, class: 'mono', text: o.project.code }) : null) },
+    { key: 'docs', label: t('attachments.files'), render: (o) => documentsButton({ entityType: 'DEVELOPMENT_OPPORTUNITY', entityId: o.id, code: o.code }) },
     onEdit ? { key: 'edit', label: '', render: (o) => editBtn(() => onEdit(o)) } : null,
   ].filter(Boolean), items);
 }
@@ -422,7 +428,7 @@ async function development(container) {
 async function developmentForm(opp, onSaved) {
   const codes = opp ? null : await api.get('/operations/next-code');
   const projects = (await api.get('/projects')).items;
-  const spec = [
+  const spec = withAttachments([
     { key: 'code', label: t('development.fields.code'), required: true, readonly: Boolean(opp), dir: 'ltr' },
     { key: 'modelId', label: t('development.fields.model'), type: 'select', required: true, options: listOptions(lookupList('models'), { withCode: true }) },
     { key: 'devType', label: t('development.fields.type'), type: 'select', required: true, options: Object.keys(t('development.types')).map((x) => ({ value: x, label: t(`development.types.${x}`) })) },
@@ -436,13 +442,14 @@ async function developmentForm(opp, onSaved) {
     { key: 'estimatedCost', label: t('development.fields.cost'), type: 'number' },
     { key: 'durationMonths', label: t('development.fields.months'), type: 'number', step: 1 },
     { key: 'projectId', label: t('development.fields.project'), type: 'select', options: projects.map((p) => ({ value: p.id, label: `${p.code} · ${name(p)}` })) },
-  ];
+  ], !opp);
   const values = opp ? { code: opp.code, modelId: opp.model && opp.model.id, devType: opp.type, statusCode: opp.status, titleEn: opp.titleEn,
     titleAr: opp.titleAr, benefitEn: opp.benefitEn, benefitAr: opp.benefitAr, complexity: opp.complexity, priority: opp.priority,
     estimatedCost: opp.estimatedCost, durationMonths: opp.durationMonths, projectId: opp.project && opp.project.id }
     : { code: codes.development, devType: 'AI', statusCode: 'PROPOSED', complexity: 'MEDIUM', priority: 'MEDIUM' };
   formDialog({ title: opp ? t('development.editTitle', { code: opp.code }) : t('development.newTitle'), spec, values, withReason: Boolean(opp),
-    submit: (data) => (opp ? api.patch(`/development/${opp.id}`, { ...diff(values, data), version: opp.version }) : api.post('/development', data)), onSaved });
+    submit: (data) => (opp ? api.patch(`/development/${opp.id}`, { ...diff(values, data), version: opp.version })
+      : saveWithAttachments('DEVELOPMENT_OPPORTUNITY', data, (d) => api.post('/development', d))), onSaved });
 }
 
 // ---------------------------------------------------------------- decision support

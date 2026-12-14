@@ -22,7 +22,7 @@ Arabic quick guide: `README-AR.md`.
 | `certs/README.md` | IT's HTTPS certificate (else `install.sh` makes a self-signed one) |
 | `ldap.env.example`, `ldap/README.md` | Windows (directory) sign-in the old way; the website way is Settings |
 | `images/` | The application image, and nginx for a VM without nginx (`docker load`) |
-| `oracle-scripts/` | The schema scripts `V001`…`V011` for the DBA, in order, and `runtime-grants.sql` |
+| `oracle-scripts/` | The schema scripts `V001`…`V019` for the DBA, in order, and `runtime-grants.sql` |
 | `docs/` | `SETTINGS.md` (directory and database from the website), `oracle-migration.md`, `IT_REQUEST.md`, LDAP guides |
 | `VERSION`, `IMAGE_PLATFORM`, `SHA256SUMS` | The version, the CPU type, and the checksums `install.sh` verifies |
 

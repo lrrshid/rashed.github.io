@@ -65,6 +65,20 @@ GRANT SELECT, INSERT, UPDATE ON setting_cert TO CPC_APP;
 GRANT SELECT, INSERT, UPDATE ON egress_rule TO CPC_APP;
 GRANT SELECT, INSERT, UPDATE ON connection_setting TO CPC_APP;
 GRANT SELECT, INSERT, UPDATE, DELETE ON process_heartbeat TO CPC_APP; -- rows of stopped processes are pruned
+-- V012 (interface texts edited on the website)
+GRANT SELECT, INSERT, UPDATE ON ui_text TO CPC_APP;
+-- V013 (Studies, Acquisition, Concept of use)
+GRANT SELECT, INSERT, UPDATE ON library_entry TO CPC_APP;
+-- V015 (deleting a document's old files)
+GRANT SELECT, INSERT ON document_version_deletion TO CPC_APP;         -- append-only
+-- V018 (Unit abilities)
+GRANT SELECT, INSERT, UPDATE ON capability_unit TO CPC_APP;
+GRANT SELECT, INSERT, UPDATE ON unit_key_model TO CPC_APP;
+GRANT SELECT, INSERT, UPDATE ON unit_budget_line TO CPC_APP;
+GRANT SELECT, INSERT, UPDATE ON unit_capability TO CPC_APP;
+GRANT SELECT, INSERT, UPDATE ON unit_daily_log TO CPC_APP;
+-- V019 (a unit capability's acquisition plan, the capability list)
+GRANT SELECT, INSERT, UPDATE ON capability_list_item TO CPC_APP;
 -- every sequence
 BEGIN
   FOR s IN (SELECT sequence_name FROM user_sequences) LOOP

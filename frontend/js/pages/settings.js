@@ -1,19 +1,22 @@
 // Settings (system administrators): configurable lists, statuses, workflows by project type, specification fields,
 // AI levels, business rules, roles and permissions, users, alert rules and the audit history. No code changes needed.
 import { api } from '../api.js';
-import { h, icon, replace } from '../lib/dom.js';
-import { isAdmin, lookupList, setLookups, statuses } from '../lib/state.js';
+import { debounce, h, icon, replace } from '../lib/dom.js';
+import { LANGUAGE_NAMES, language } from '../lib/i18n.js';
+import { canEditTexts, isAdmin, lookupList, setLookups, statuses } from '../lib/state.js';
 import { name, t } from '../labels.js';
 import { formatDateTime } from '../lib/format.js';
-import { card, dataTable, errorBox, listOptions, loadingBox, lookupName, pager, tabs, toast } from '../components/ui.js';
+import { card, dataTable, errorBox, field, listOptions, loadingBox, lookupName, pager, tabs, toast } from '../components/ui.js';
+import { openTextDialog, refreshChanged, searchLabels, setTextEditing, textEditing } from '../components/text-editor.js';
 import { diff, formDialog } from './forms.js';
 import { CONNECTION_TABS, renderConnections } from './connections.js';
 import { downloadUserTemplate, openUserImport } from './user-import.js';
 import { fieldLabel } from './field-labels.js';
 import { DEFAULT_THEME, PRESETS, applyTheme, effectiveTheme, normalise, rememberTheme, setPersonalPalette } from '../lib/theme.js';
 
+// 'texts' (Interface texts): the System administrator role only, not the other roles holding `admin`.
 const TABS = ['departments', 'categories', 'sites', 'units', 'organizations', 'contracts', 'statuses', 'workflows', 'specFields', 'ai',
-  'appearance', 'rules', 'roles', 'users', 'alertRules', ...CONNECTION_TABS, 'audit'];
+  'appearance', 'texts', 'rules', 'roles', 'users', 'alertRules', ...CONNECTION_TABS, 'audit'].filter((k) => k !== 'texts' || canEditTexts());
 const COLORS = ['green', 'amber', 'red', 'blue', 'purple', 'teal', 'grey', 'orange', 'pink', 'dark'];
 // Business-rule keys contain dots (assets.available_statuses), so they are looked up in the rules object directly.
 // Permission codes contain dots too (edit.requirements).
@@ -63,6 +66,7 @@ export async function render(container, ctx) {
     return;
   }
   let tab = ctx.query.tab || (window.location.pathname === '/audit' ? 'audit' : 'departments');
+  if (!TABS.includes(tab)) tab = 'departments';
   const body = h('div');
   const bar = h('div');
   // A direct way to the interface colours (the Appearance tab), at the top of the page.
@@ -83,6 +87,7 @@ export async function render(container, ctx) {
       else if (tab === 'workflows') await workflows();
       else if (tab === 'ai') await aiSettings();
       else if (tab === 'appearance') await appearance();
+      else if (tab === 'texts') await interfaceTexts();
       else if (tab === 'rules') await rules();
       else if (tab === 'roles') await roles();
       else if (tab === 'users') await users();
@@ -237,6 +242,44 @@ export async function render(container, ctx) {
         actions: h('span', { class: 'actions' },
           h('button', { type: 'button', class: 'btn', text: t('settings.appearance.reset'), onclick: () => set(DEFAULT_THEME) }), save) }));
     set(current);
+  }
+
+  // Interface texts (components/text-editor.js): turn on "Edit texts" to click a text on any page, or find any text
+  // here (also those hard to click: the sign-in page, messages, tooltips); the texts changed so far, with the way back.
+  async function interfaceTexts() {
+    const rows = await refreshChanged();
+    const lang = language();
+    const toggle = h('button', { type: 'button', class: 'btn btn-primary', onclick: () => { setTextEditing(!textEditing()); draw(); } },
+      icon('edit'), textEditing() ? t('texts.stop') : t('texts.start'));
+    const search = h('input', { class: 'input', type: 'search', placeholder: t('texts.searchHint'), 'aria-label': t('texts.search') });
+    const results = h('div', { class: 'text-search-results', 'aria-live': 'polite' });
+    const showResults = () => {
+      const found = searchLabels(search.value, lang);
+      if (!search.value.trim()) { replace(results); return; }
+      replace(results, found.length ? found.map((r) => h('div', { class: 'text-search-row' },
+        h('div', {}, h('div', { text: r.text }), h('div', { class: 'mono muted small', dir: 'ltr', text: r.key }),
+          r.changed ? h('div', { class: 'muted small', text: `${t('texts.original')} ${r.builtIn}` }) : null),
+        h('button', { type: 'button', class: 'btn btn-sm', onclick: () => openTextDialog({ keys: [r.key], lang, onSaved: draw }) }, icon('edit'), t('common.edit'))))
+        : h('p', { class: 'muted small', text: t('texts.noMatch') }));
+    };
+    search.addEventListener('input', debounce(showResults, 200));
+    const langName = (code) => LANGUAGE_NAMES[code] || code;
+    // .text-edit-own: this tab's buttons keep working while "Edit texts" is on.
+    replace(body, h('div', { class: 'text-edit-own' },
+      card(t('texts.title'), h('div', { class: 'stack' }, h('p', { class: 'muted small', text: t('texts.intro') }), h('div', {}, toggle))),
+      h('div', { class: 'section-label' }),
+      card(t('texts.find'), h('div', {}, field(t('texts.search'), search), results)),
+      h('div', { class: 'section-label' }),
+      card(t('texts.changedTitle', { n: rows.length }), dataTable([
+        { key: 'l', label: t('texts.language'), render: (r) => langName(r.lang) },
+        { key: 'k', label: t('texts.key'), render: (r) => h('span', { class: 'mono small', dir: 'ltr', text: r.key }) },
+        { key: 'v', label: t('texts.newText'), render: (r) => h('span', { dir: r.lang === 'ar' ? 'rtl' : 'ltr', text: r.value }) },
+        { key: 'b', label: t('texts.changedBy'), render: (r) => r.updatedBy },
+        { key: 'w', label: t('texts.changedAt'), render: (r) => formatDateTime(r.updatedAt) },
+        { key: 'e', label: '', render: (r) => (r.lang === lang
+          ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => openTextDialog({ keys: [r.key], lang: r.lang, onSaved: draw }) }, icon('edit'), t('common.edit'))
+          : h('span', { class: 'muted small', text: t('texts.otherLanguage') })) },
+      ], rows, { empty: t('texts.noneChanged') }))));
   }
 
   // A role's level in the organisation's structure: 1 at the top, 0 = not placed (shown only; grants nothing).

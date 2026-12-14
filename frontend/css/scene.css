@@ -284,6 +284,9 @@
 .hero-sub { color: rgba(255, 255, 255, .78); font-size: .85rem; }
 .btn.btn-hero { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .38); color: #fff; backdrop-filter: blur(6px); }
 .btn.btn-hero:hover { background: rgba(255, 255, 255, .2); color: #fff; }
+/* Unit abilities on the home banner (owner, 10 Dec 2026: "green color"). */
+.btn.btn-hero.btn-hero-green { background: #12804a; border-color: #2fb26f; color: #fff; }
+.btn.btn-hero.btn-hero-green:hover { background: #0f6b3e; color: #fff; }
 
 /* ---------------------------------------------------------------- Settings > Appearance */
 .theme-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }

@@ -34,14 +34,14 @@ MUTATING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 # actions (opening a record or a report, downloads, exports). Every other GET is not tracked.
 _ACTIONS = {
     "login": "SIGN_IN", "logout": "SIGN_OUT", "connections_reauth": "CONFIRM_PASSWORD",
-    "attach_scan": "UPLOAD", "upload_version": "UPLOAD", "connections_upload_cert": "UPLOAD",
+    "attach_scan": "UPLOAD", "upload_version": "UPLOAD", "upload_document": "UPLOAD", "connections_upload_cert": "UPLOAD", "upload_library_file": "UPLOAD",
     "users_import": "IMPORT", "users_import_check": "CHECK_FILE", "connections_import_env": "IMPORT",
     "run_custom": "RUN_REPORT", "acknowledge_alerts": "ACKNOWLEDGE",
     "connections_test": "TEST", "connections_apply": "APPLY", "connections_enable": "ENABLE",
     "connections_disable": "DISABLE", "connections_rollback": "ROLLBACK", "connections_discard_draft": "DISCARD",
     "connections_archive_cert": "ARCHIVE", "connections_archive_rule": "ARCHIVE",
     "get_asset": "VIEW", "get_model": "VIEW", "get_requirement": "VIEW", "get_project": "VIEW", "get_document": "VIEW",
-    "get_user": "VIEW", "run_report": "VIEW_REPORT",
+    "get_user": "VIEW", "get_library_entry": "VIEW", "get_unit": "VIEW", "get_unit_capability": "VIEW", "run_report": "VIEW_REPORT",
     "export_assets": "EXPORT", "export_report": "EXPORT",
     "download_document": "DOWNLOAD", "scheduled_file": "DOWNLOAD", "users_import_template": "DOWNLOAD",
 }
@@ -63,14 +63,17 @@ _RESOURCES = {
     "maintenance": "MAINTENANCE_ORDER", "golden-samples": "GOLDEN_SAMPLE_TRIAL", "development": "DEVELOPMENT_OPPORTUNITY",
     "documents": "DOCUMENT", "users": "APP_USER", "settings": "APP_SETTING", "alert-rules": "ALERT_RULE",
     "alerts": "ALERT", "report-templates": "REPORT_TEMPLATE", "report-schedules": "REPORT_SCHEDULE", "reports": "REPORT",
-    "saved-views": "SAVED_VIEW", "ai": "AI_LEVEL_CRITERION",
+    "saved-views": "SAVED_VIEW", "ai": "AI_LEVEL_CRITERION", "ui-texts": "UI_TEXT", "library": "LIBRARY_ENTRY",
+    "units": "CAPABILITY_UNIT", "unit-key-models": "UNIT_KEY_MODEL", "unit-budget-lines": "UNIT_BUDGET_LINE",
+    "unit-capabilities": "UNIT_CAPABILITY", "unit-daily-logs": "UNIT_DAILY_LOG", "capability-list": "CAPABILITY_LIST_ITEM",
 }
 _CONNECTION_PARTS = {"profiles": "SETTING_PROFILE", "certificates": "SETTING_CERT", "destinations": "EGRESS_RULE",
                      "sign-in": "CONNECTION_SETTING", "import-env": "SETTING_PROFILE"}
 # Record pages of the application a row can open.
 _LINKS = {"ASSET": "/assets/{}", "CAPABILITY_MODEL": "/models/{}", "CAPABILITY_REQUIREMENT": "/requirements/{}",
-          "PROJECT": "/projects/{}"}
-_FILE_ENDPOINTS = ("attach_scan", "upload_version", "users_import", "users_import_check", "connections_upload_cert")
+          "PROJECT": "/projects/{}", "CAPABILITY_UNIT": "/units/{}"}
+_FILE_ENDPOINTS = ("attach_scan", "upload_version", "upload_document", "users_import", "users_import_check", "connections_upload_cert",
+                   "create_library_entry", "upload_library_file")
 # Sign-in, sign-out and the password check: nothing of what they send is read as a record (a password may have been
 # typed in the username box); a sign-in names its account through _sign_in_name() only.
 _NO_TARGET = frozenset({"login", "logout", "connections_reauth"})
@@ -121,7 +124,7 @@ def _target(endpoint: str) -> tuple[str | None, int | None, str | None]:
     head = parts[0]
     entity_id = ids[0] if ids else None
     code = None
-    if endpoint == "attach_scan":
+    if endpoint in ("attach_scan", "upload_document"):
         kind = (request.form.get("entityType") or "").strip().upper()
         raw_id = (request.form.get("entityId") or "").strip()
         return (kind if _model_of(kind) else None), (int(raw_id) if raw_id.isdigit() else None), None

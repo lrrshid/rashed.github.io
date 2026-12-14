@@ -486,6 +486,28 @@ def require_admin(user: AppUser) -> None:
         raise Forbidden("Only a system administrator can do that.")
 
 
+def is_system_admin(user: AppUser) -> bool:
+    """The System administrator role itself, not the other roles holding `admin`; the real role, never in a role
+    preview. What the owner keeps for "the admin" only: the interface texts (7 Dec 2026) and the units' names
+    (Unit abilities, 14 Dec 2026)."""
+    return user.role_code == ROLE_SYS_ADMIN and _preview_role() is None
+
+
+def require_system_admin(user: AppUser, what: str) -> None:
+    if not is_system_admin(user):
+        raise Forbidden(f"Only the system administrator can {what}.")
+
+
+def can_edit_texts(user: AppUser) -> bool:
+    """Edit the interface texts (services/ui_text_service.py): the System administrator role only (owner, 7 Dec 2026)."""
+    return is_system_admin(user)
+
+
+def require_edit_texts(user: AppUser) -> None:
+    if not can_edit_texts(user):
+        raise Forbidden("Only the system administrator can edit the interface texts.")
+
+
 def public(view):
     """Mark an /api view as reachable without a session."""
     view.is_public = True

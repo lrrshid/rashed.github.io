@@ -45,7 +45,7 @@ export async function render(container, ctx) {
         { key: 'model', label: t('golden.fields.model'), render: (e) => (e.model ? h('a', { href: `/models/${e.model.id}`, text: name(e.model) }) : null) },
         { key: 'date', label: t('golden.fields.date'), render: (e) => formatDate(e.trialDate) },
         { key: 'status', label: t('fields.status'), render: (e) => statusBadge('TEST', e.status) },
-        ...SLOTS.map((slot) => ({ key: slot, label: slotLabel(slot), render: (e) => slotMark(e.attachments[slot], slotLabel(slot)) })),
+        ...SLOTS.map((slot) => ({ key: slot, label: slotLabel(slot), render: (e) => slotMark(e.attachments[slot], slotLabel(slot), load) })),
         { key: 'open', label: '', render: (e) => h('div', { class: 'row-actions' },
           h('button', { type: 'button', class: 'btn btn-sm', onclick: () => showTrial(e, load) }, icon('file'), t('golden.attachments')),
           changeable ? h('button', { type: 'button', class: 'btn btn-sm', 'aria-label': t('common.edit'), onclick: () => trialForm(e, load) }, icon('edit')) : null) },

@@ -5,6 +5,7 @@ import { state } from '../lib/state.js';
 import { name, t } from '../labels.js';
 import { formatCount, formatDate, formatPercent } from '../lib/format.js';
 import { dataTable, errorBox, kpiTile, loadingBox, statusBadge } from '../components/ui.js';
+import { documentsButton } from './record-documents.js';
 
 export function milestoneColumns({ withProject = true, onEdit } = {}) {
   return [
@@ -19,6 +20,7 @@ export function milestoneColumns({ withProject = true, onEdit } = {}) {
     { key: 'status', label: t('fields.status'), render: (m) => statusBadge('MILESTONE', m.status) },
     { key: 'progress', label: t('milestones.fields.progress'), num: true, render: (m) => formatPercent(m.progressPct) },
     { key: 'slip', label: t('milestones.fields.slip'), num: true, render: (m) => (m.slipDays > 0 ? h('span', { class: `badge ${m.overdue ? 'c-red' : 'c-amber'} no-dot`, text: String(m.slipDays) }) : '0') },
+    { key: 'docs', label: t('attachments.files'), render: (m) => documentsButton({ entityType: 'MILESTONE', entityId: m.id, code: name(m) }) },
     onEdit ? { key: 'edit', label: '', render: (m) => h('button', { type: 'button', class: 'btn btn-sm', 'aria-label': t('common.edit'), onclick: () => onEdit(m) }, icon('edit')) } : null,
   ].filter(Boolean);
 }

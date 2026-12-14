@@ -33,7 +33,9 @@ export async function render(container, ctx) {
             h('h1', { tabindex: '-1', text: t('dashboard.title') }),
             h('div', { class: 'hero-sub', text: t('dashboard.subtitle', { date: formatDate(d.asOf), scope }) }))),
         h('div', { class: 'actions' }, h('a', { class: 'btn btn-hero', href: '/analytics', text: t('nav.analytics') }),
-          summaryButton('btn btn-hero')))) : h('div', { class: 'page-head' },
+          summaryButton('btn btn-hero'),
+          // Unit abilities (owner, 10 Dec 2026: "add green color new tab call it unit abilities").
+          h('a', { class: 'btn btn-hero btn-hero-green', href: '/units' }, icon('grid'), t('units.button'))))) : h('div', { class: 'page-head' },
       h('div', {}, h('h1', { tabindex: '-1', text: analytics ? t('nav.analytics') : t('dashboard.title') }),
         h('div', { class: 'page-sub', text: t('dashboard.subtitle', { date: formatDate(d.asOf), scope }) })),
       h('div', { class: 'actions' },

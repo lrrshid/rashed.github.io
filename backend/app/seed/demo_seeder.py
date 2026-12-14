@@ -80,6 +80,17 @@ def seed_reference(actor) -> dict:
             parent_id = session.scalar(select(OrgUnit.id).where(OrgUnit.code == parent)) if parent else None
             _add(actor, OrgUnit(code=code, name_en=en, name_ar=ar, parent_id=parent_id, sort_order=order)); n += 1
     counts["units"] = n
+    from ..models import CapabilityListItem, CapabilityUnit
+    n = 0
+    for order, (code, en, ar) in enumerate(ref.CAPABILITY_UNITS, start=1):
+        if missing(CapabilityUnit, code):
+            _add(actor, CapabilityUnit(code=code, name_en=en, name_ar=ar, sort_order=order)); n += 1
+    counts["capabilityUnits"] = n
+    n = 0
+    for order, (code, en, ar) in enumerate(ref.CAPABILITY_LIST, start=1):
+        if missing(CapabilityListItem, code):
+            _add(actor, CapabilityListItem(code=code, name_en=en, name_ar=ar, sort_order=order)); n += 1
+    counts["capabilityList"] = n
     n = 0
     for order, (code, en, ar) in enumerate(ref.CATEGORIES):
         if missing(CapabilityCategory, code):

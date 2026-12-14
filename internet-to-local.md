@@ -22,7 +22,7 @@ database (a file in `/opt/cpc/data`) or in the company's **Oracle**; uploaded sc
                │  test start on :18080             └─▶ 127.0.0.1:8770 ─▶ container cpc-app (cpc:<version>)
                │  docker save (app, nginx)                                ├─▶ /opt/cpc/data (database file, scans,
                │  pack.py (Linux permissions)                             │    reports) and /opt/cpc/app.env
-               ▼                                                          ├─▶ Oracle (optional; DBA; schema V001–V011)
+               ▼                                                          ├─▶ Oracle (optional; DBA; schema V001–V019)
    dist/cpc-<version>.tar.gz ──────────────────▶                          └─▶ LDAP / AD (optional, from Settings)
                  (one file, ~150 MB)
 ```
@@ -54,7 +54,7 @@ one-file bundle.
 | `deployment/certs/README.md` | VM | IT's certificate and key (`server.crt`, `server.key`); else a self-signed one |
 | `deployment/ldap/README.md` | VM | Directory sign-in the file way (the website way: Settings > Sign-in and directory) |
 | `deployment/README.md`, `deployment/README-AR.md` | VM | The install guide inside the kit (English for IT; Arabic quick guide) |
-| `db/oracle/V001__schema.sql` … `V011__action_log.sql` | DBA | The Oracle schema scripts, run in order by the DBA (bundled as `oracle-scripts/`) |
+| `db/oracle/V001__schema.sql` … `V019__unit_capability_sheet.sql` | DBA | The Oracle schema scripts, run in order by the DBA (bundled as `oracle-scripts/`) |
 | `db/oracle/runtime-grants.sql` | DBA | The runtime account's grants (bundled too); Settings > Database checks a new database against it |
 | `docs/oracle-migration.md` | DBA | Run order, grants, the clean start (`setup-database`), Oracle specifics |
 | `docs/SETTINGS.md` | IT | Settings > connections: the directory and the database from the website, `SETTINGS_KEY`, recovery |
@@ -105,7 +105,7 @@ the app's own passwords); for the full set-up:
    `server.key` (PEM, no password).
 2. **DNS name** for the app; users open `https://<name>`, which must match the certificate.
 3. **Oracle (DBA), when the records move there:** the DSN (`host:port/service`), a schema-owner account (e.g.
-   `CPC_OWNER`) and a separate runtime account (e.g. `CPC_APP`) with its password; the DBA runs `V001`–`V011` as the
+   `CPC_OWNER`) and a separate runtime account (e.g. `CPC_APP`) with its password; the DBA runs `V001`–`V019` as the
    owner on an **empty** schema, then the runtime grants (`docs/oracle-migration.md`).
 4. **Sign-in:** Active Directory over LDAP (`docs/LDAP_IT_MANUAL.md`), entered in Settings; a username for the
    **emergency (break-glass) administrator** (`BREAK_GLASS_USERNAME`).
@@ -121,8 +121,9 @@ the app's own passwords); for the full set-up:
    tests first; `-SkipTests` only if they just passed). Result: `dist\cpc-<version>.tar.gz`.
 3. Recommended before Oracle: the **Oracle suite** against a local Oracle (`docs/oracle-migration.md` section 8).
    `V001`–`V006` were verified on Oracle Database 26ai Free (5 Nov 2026); **`V007` (org units), `V008` (golden
-   samples, attachments), `V009` (Settings connections), `V010` (role levels, records.change) and `V011` (user
-   tracking) have not yet run on a real Oracle**.
+   samples, attachments), `V009` (Settings connections), `V010` (role levels, records.change), `V011` (user
+   tracking), `V012` (interface texts), `V013` (studies, acquisition, concept of use), `V014` (deleting entries), `V015` (deleting old files), `V016` (deleting documents), `V017` (documents of milestones, risks, issues and development opportunities) `V018` (unit abilities) and `V019` (a unit capability's acquisition plan, the capability list) have not yet run on a real
+   Oracle**.
 4. Note the file's SHA-256 (printed by the script).
 
 ### B. Carry the kit
@@ -203,7 +204,7 @@ includes) from `nginx/cpc-site.conf.template`:
 1. The kit of 25 Nov 2026 was installed with `install.sh` in a Linux container standing in for the VM (Docker inside,
    nginx installed, no network to the outside for the install): see the README's handover notes for what was
    checked. A **real Linux VM** has not been tried yet: try a test VM before the real one.
-2. `V007__org_units.sql` to `V011__action_log.sql` have **not been run on a real Oracle** yet: run the Oracle suite
+2. `V007__org_units.sql` to `V019__unit_capability_sheet.sql` have **not been run on a real Oracle** yet: run the Oracle suite
    locally, and the DBA on a staging copy first, then `app.sh check`.
 3. No load test exists for this app; agree a test window with IT before go-live and watch response times (and
    `ORACLE_POOL_MAX` with Oracle).
@@ -215,7 +216,7 @@ includes) from `nginx/cpc-site.conf.template`:
 - [ ] VM: Docker running, nginx present (or not: the bundled one), CPU type confirmed
 - [ ] Section 9 gaps handled
 - [ ] `predeployment\build.ps1` (tests included) produced `dist\cpc-<version>.tar.gz`; SHA-256 noted
-- [ ] With Oracle: the DBA ran `V001`–`V011` and `runtime-grants.sql` on an empty schema
+- [ ] With Oracle: the DBA ran `V001`–`V019` and `runtime-grants.sql` on an empty schema
 - [ ] Kit copied and unpacked on the VM; SHA-256 matches; IT's certificate in `certs/` (or self-signed accepted)
 - [ ] `install.sh` finished with "answers through nginx"; `app.sh check` says Schema OK
 - [ ] First administrator signs in; break-glass admin set and directory sign-in configured (if used)
